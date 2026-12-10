@@ -11,7 +11,7 @@ import { NO_PHOTO, type Scene, sceneFrom } from './scene';
 import { NO_SCREEN } from './screen';
 
 // Links always point at the public site, so a classmate can open one from anywhere.
-export const PUBLIC_SITE = 'https://elliwhen.github.io/stage-sandbox/';
+export const PUBLIC_SITE = 'https://elliwhen.github.io/act-0/';
 const MARK = '#set=';
 
 // Base64 with "-" and "_" instead of "+" and "/", and no "=" padding, so it needs no escaping.

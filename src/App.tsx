@@ -557,7 +557,7 @@ export default function App() {
   });
   // A link is read when the page opens, and also when one is opened in a tab that already shows
   // the app: then only the part after "#" changes and the page doesn't reload (a phone reusing
-  // its Stage Sandbox tab left the stage empty).
+  // its app tab left the stage empty).
   useEffect(() => {
     const openSharedLink = () => {
       if (!hasSharedSet(window.location.hash)) {

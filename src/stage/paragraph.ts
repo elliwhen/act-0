@@ -43,7 +43,7 @@ export function paragraphCommands(paragraph: string, understands: (text: string)
 // and what's on stage now, and Claude's answer read back as commands.
 
 export function paragraphPrompt(paragraph: string, scene: Scene): string {
-  return `You're helping build a scene in Stage Sandbox, a 3D stage app driven by typed commands. Turn the description below into the commands that make it happen on the stage as it is now.
+  return `You're helping build a scene in ACT 0, a 3D stage app driven by typed commands. Turn the description below into the commands that make it happen on the stage as it is now.
 
 Answer with only one JSON object in a \`\`\`json code block, in this shape:
 

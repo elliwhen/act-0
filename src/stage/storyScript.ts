@@ -2,7 +2,7 @@
 // claude.ai), Claude answers with a staging plan, and the app builds each scene from it in 3D,
 // the same people and set throughout, with a camera aimed for each shot.
 //
-// The plan is JSON. The set and each scene's blocking are written in Stage Sandbox's own command
+// The plan is JSON. The set and each scene's blocking are written in ACT 0's own command
 // language, so they're built exactly as if typed; only the camera is described in words the app
 // turns into an aim (what it looks at, from which way, how far, how wide).
 
@@ -72,7 +72,7 @@ export function storyPrompt(story: string, sceneCount: number, set?: Scene): str
   const onTheSet = built
     ? `\nThe set is already built, and every scene happens on it: ${stageInWords(set)} Use these names. "stage" is ignored, and "set" lists only what the story needs that isn't there yet (often nothing: an empty list).\n`
     : '';
-  return `You're helping stage a storyboard in Stage Sandbox, a 3D stage app. Break the story below into exactly ${sceneCount} scenes that follow its progression (where it happens, what changes, the key moments), and plan how to stage and shoot each one.
+  return `You're helping stage a storyboard in ACT 0, a 3D stage app. Break the story below into exactly ${sceneCount} scenes that follow its progression (where it happens, what changes, the key moments), and plan how to stage and shoot each one.
 ${onTheSet}
 Answer with only one JSON object in a \`\`\`json code block, in this shape:
 

@@ -1,4 +1,4 @@
-// How Stage Sandbox's commands work, written for Claude, shared by the prompts that ask Claude to
+// How ACT 0's commands work, written for Claude, shared by the prompts that ask Claude to
 // write commands (a whole story, or one paragraph describing a scene).
 
 import { areaName, nearestArea } from './directions';
@@ -8,7 +8,7 @@ import { propLabel, type Scene, stageDims } from './scene';
 import { STAGE_LAYOUTS } from './stageTypes';
 import { METERS_PER_FOOT } from './units';
 
-export const COMMAND_GUIDE = `- Commands are Stage Sandbox's own, one per string, run in order as if typed.
+export const COMMAND_GUIDE = `- Commands are ACT 0's own, one per string, run in order as if typed.
 - Kinds of pieces: ${Object.keys(PROP_INFO).join(', ')}. Add with "add a booth named Food Navigator stage left", "add two chairs downstage right", "add a big table center stage", "add a platform 8 ft by 4 ft upstage". Name every person and important piece.
 - People: "add a woman named Neighbor with long brown hair in a green T-shirt and jeans holding flyers downstage right" (woman, man, or person). Looks: hair (short, long, a bun; and a color), skin (light to dark), a top (shirt, blouse, T-shirt) and its color, jeans or colored pants, holding flyers or wearing a badge. Later: "dress Neighbor in a red blouse".
 - Places are the nine stage areas: upstage left, upstage center, upstage right, stage left, center stage, stage right, downstage left, downstage center, downstage right. Stage left is the actor's left, facing the audience (downstage).

@@ -2,6 +2,7 @@
 // depth map) in the browser's IndexedDB, a built-in database meant for large files.
 // localStorage (used for the scene) only holds a few megabytes.
 
+// Named before the app became ACT 0; renaming it would leave everyone's stored pictures behind.
 const DATABASE = 'stage-sandbox';
 const STORE = 'media';
 

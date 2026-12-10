@@ -1,13 +1,13 @@
 {
-  "name": "stage-sandbox",
+  "name": "act-0",
   "private": true,
   "version": "1.0.0",
   "description": "A 3D stage in the browser for sketching set designs with stage directions.",
   "license": "MIT",
-  "homepage": "https://elliwhen.github.io/stage-sandbox/",
+  "homepage": "https://elliwhen.github.io/act-0/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/elliwhen/stage-sandbox.git"
+    "url": "https://github.com/elliwhen/act-0.git"
   },
   "type": "module",
   "engines": {
@@ -19,7 +19,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "deploy": "tsc -b && vite build --base=/stage-sandbox/ && gh-pages --dist dist --nojekyll --repo https://github.com/elliwhen/stage-sandbox.git"
+    "deploy": "tsc -b && vite build --base=/act-0/ && gh-pages --dist dist --nojekyll --repo https://github.com/elliwhen/act-0.git"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

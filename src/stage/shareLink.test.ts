@@ -37,6 +37,12 @@ describe('sharing a set by link', () => {
     expect(sharedSet(link)).toEqual(fair);
   });
 
+  it('points links at ACT 0, and still opens links made under the old name', () => {
+    expect(shareLink(fair).startsWith('https://elliwhen.github.io/act-0/#set=')).toBe(true);
+    const oldLink = shareLink(fair, 'https://elliwhen.github.io/stage-sandbox/');
+    expect(sharedSet(oldLink)).toEqual(fair);
+  });
+
   it('keeps a home as a home, not a hall with bookshelves', () => {
     const apartment = { ...fair, stageType: 'home' as const };
     expect(sharedSet(shareLink(apartment))?.stageType).toBe('home');

@@ -1,14 +1,14 @@
-# Stage Sandbox
+# ACT 0
 
-[![CI](https://github.com/elliwhen/stage-sandbox/actions/workflows/ci.yml/badge.svg)](https://github.com/elliwhen/stage-sandbox/actions/workflows/ci.yml)
+[![CI](https://github.com/elliwhen/act-0/actions/workflows/ci.yml/badge.svg)](https://github.com/elliwhen/act-0/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Live app](https://img.shields.io/badge/try_it-elliwhen.github.io%2Fstage--sandbox-6c9bc6)](https://elliwhen.github.io/stage-sandbox/)
+[![Live app](https://img.shields.io/badge/try_it-elliwhen.github.io%2Fact--0-6c9bc6)](https://elliwhen.github.io/act-0/)
 
 A 3D stage in the browser for sketching set designs, in theater language. Pick a stage, type `add a table center stage` or `two chairs downstage left`, and the pieces appear where a stage manager would put them. Nothing to install, no account, and everything stays in your own browser.
 
-**Try it:** https://elliwhen.github.io/stage-sandbox/
+**Try it:** https://elliwhen.github.io/act-0/
 
-![An Alice in Wonderland set built in Stage Sandbox: giant playing cards, a red throne, huge mushrooms and a tea party on a checkered floor](docs/wonderland.jpg)
+![An Alice in Wonderland set built in ACT 0: giant playing cards, a red throne, huge mushrooms and a tea party on a checkered floor](docs/wonderland.jpg)
 
 ## What it does
 
@@ -80,7 +80,7 @@ docs/                images for this README
 
 ## Privacy
 
-Stage Sandbox has no server and no accounts. Your sets, photos, and storyboards stay in your browser. A share link contains the whole set, including its title and notes, so anyone with the link can read them.
+ACT 0 has no server and no accounts. Your sets, photos, and storyboards stay in your browser. A share link contains the whole set, including its title and notes, so anyone with the link can read them.
 
 ## Credits
 

@@ -1,0 +1,2175 @@
+/* Clean white with blue-gray (slate) accents (Elli's pick, 2026-11-27), in Inter, bundled with the app. */
+:root {
+  --bg: #ffffff;
+  --text: #262424;
+  --text-muted: #6c6866;
+  --line: rgba(38, 36, 36, 0.09);
+  --hover: rgba(38, 36, 36, 0.06);
+  --bar: #e8ecf0;
+  --accent: #6b7a89;
+  --accent-text: #3e4a56;
+  --error: #a5484f;
+  --font: 'Inter Variable', 'Helvetica Neue', Arial, sans-serif;
+
+  font-family: var(--font);
+  font-size: 15px;
+  color-scheme: light;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+/* Layout: the 3D stage fills the window, with the panel on the right. */
+
+.app {
+  display: grid;
+  grid-template-columns: var(--grid-columns, minmax(0, 1fr) 6px 380px);
+  grid-template-rows: var(--grid-rows, minmax(0, 1fr));
+  grid-template-areas: var(--grid-areas, 'view edge0 panel0');
+  height: 100vh;
+}
+
+.viewport {
+  grid-area: view;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The edge between the stage and the panel, dragged to resize it. */
+.panel-splitter {
+  background: var(--line);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.panel-splitter[data-side='bottom'] {
+  cursor: row-resize;
+}
+
+.panel-splitter:hover,
+.panel-splitter:focus-visible {
+  outline: none;
+  background: var(--accent);
+}
+
+/* Where the panel sits, and hiding it, at its top right. */
+.panel-dock {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  margin: -12px -10px -14px 0;
+}
+
+.panel-dock-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.panel-dock-button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.panel-dock-button.is-on {
+  color: var(--accent-text);
+}
+
+.stage-view {
+  position: absolute;
+  inset: 0;
+}
+
+.stage-view canvas {
+  display: block;
+}
+
+.view-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  margin: 0;
+  padding: 6px 14px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--text-muted);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.handle-modes {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 4px rgba(38, 36, 36, 0.15);
+  animation: fade-in 200ms ease-out;
+}
+
+.handle-mode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+}
+
+.handle-mode:hover {
+  background: var(--hover);
+}
+
+.mode-group {
+  display: flex;
+  gap: 4px;
+  padding-right: 4px;
+  border-right: 1px solid var(--line);
+}
+
+.handle-mode.is-locked {
+  background: #ebe9e6;
+  font-weight: 600;
+}
+
+.handle-mode.is-selected {
+  background: var(--bar);
+  font-weight: 600;
+}
+
+.handle-mode kbd {
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #ffffff;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11px;
+}
+
+/* Along the top of the 3D view: the handle modes on the left, the view buttons on the right,
+   wrapping onto a second line when the view is narrow so they never overlap. */
+.view-toolbar {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.view-toolbar > * {
+  pointer-events: auto;
+}
+
+.view-buttons {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.view-button {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 4px rgba(38, 36, 36, 0.15);
+  font-size: 14px;
+}
+
+.view-button:hover {
+  background: #ffffff;
+}
+
+/* Undo and redo arrows: dimmed when there's nothing to take back or bring back. */
+.history-button {
+  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.history-button.is-idle {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+.view-button.is-on {
+  background: var(--bar);
+  color: var(--accent-text);
+}
+
+/* Game-style controls in a person's or camera's view: arrows bottom left, turns bottom right. */
+.view-pad {
+  position: absolute;
+  inset: auto 14px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.view-pad-arrows {
+  display: grid;
+  grid-template-areas:
+    '. up .'
+    'left . right'
+    '. down .';
+  grid-template-columns: repeat(3, 48px);
+  grid-template-rows: repeat(3, 48px);
+  gap: 4px;
+}
+
+.view-pad-turns {
+  display: flex;
+  gap: 8px;
+}
+
+.view-pad-button {
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 4px rgba(38, 36, 36, 0.2);
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.view-pad-button:hover {
+  background: #ffffff;
+}
+
+.view-pad-button:active {
+  background: var(--bar);
+  color: var(--accent-text);
+  transform: scale(0.94);
+}
+
+.view-pad-up {
+  grid-area: up;
+}
+
+.view-pad-left {
+  grid-area: left;
+}
+
+.view-pad-right {
+  grid-area: right;
+}
+
+.view-pad-down {
+  grid-area: down;
+}
+
+.viewport.has-storyboard .view-pad {
+  bottom: 268px;
+}
+
+/* The storyboard: a film strip of camera shots along the bottom of the 3D view. */
+.storyboard {
+  --frame-width: 200px;
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-radius: 12px;
+  background: rgba(32, 34, 38, 0.92);
+  color: #f2f4f6;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.storyboard-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.storyboard-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.storyboard-count {
+  color: #b9c0c8;
+  font-size: 13px;
+}
+
+.storyboard-close {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: #d8dde2;
+  font-size: 20px;
+  line-height: 1;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+}
+
+.storyboard-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.storyboard-empty {
+  margin: 0;
+  color: #d8dde2;
+  font-size: 14px;
+}
+
+.storyboard-frames {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.storyboard-frame {
+  flex: 0 0 var(--frame-width);
+  display: grid;
+  gap: 4px;
+}
+
+.storyboard-shot {
+  display: block;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background: #0d0f12;
+  cursor: pointer;
+}
+
+.storyboard-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.storyboard-shot:hover,
+.storyboard-frame.is-looking .storyboard-shot {
+  border-color: #f2c14e;
+}
+
+.storyboard-drawing {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: #9aa3ad;
+  font-size: 12px;
+}
+
+.storyboard-title {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.storyboard-name {
+  font-weight: 600;
+}
+
+.storyboard-lens {
+  color: #b9c0c8;
+  font-variant-numeric: tabular-nums;
+}
+
+.storyboard-caption {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  padding: 5px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f2f4f6;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.storyboard-caption::placeholder {
+  color: #8f98a2;
+}
+
+.storyboard-caption:focus {
+  outline: 2px solid #f2c14e;
+  outline-offset: 0;
+}
+
+/* With the strip open, the hint and banners sit above it. */
+.viewport.has-storyboard .view-hint {
+  display: none;
+}
+
+.viewport.has-storyboard .photo-banner {
+  bottom: 268px;
+}
+
+/* Over the 3D view while it shows the stage photo, so nobody mistakes it for their set. */
+.photo-banner {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 32px);
+  padding: 8px 8px 8px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 1px 4px rgba(38, 36, 36, 0.15);
+  transform: translateX(-50%);
+  font-size: 14px;
+  animation: fade-in 200ms ease-out;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-height: 0;
+  padding: 24px 22px;
+  overflow-y: auto;
+}
+
+
+/* The set's name, dates, and notes at the top of the panel: plain text until clicked. */
+.set-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.set-title,
+.set-notes {
+  /* The padding sits outside the panel's text edge, so the words line up with the panel. */
+  width: calc(100% + 12px);
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+}
+
+.set-title {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.set-title::placeholder {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.set-notes {
+  font-size: 15px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.set-notes::placeholder {
+  color: var(--text-muted);
+}
+
+.set-title:hover,
+.set-notes:hover {
+  background: var(--hover);
+}
+
+.set-title:focus,
+.set-notes:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg);
+}
+
+.set-dates {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* Section bars, like the planner's Notion-style headings. */
+.section-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--bar);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.count {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* Stage type picker */
+
+.panel-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--hover);
+}
+
+.panel-tab {
+  min-width: 0;
+  padding: 8px 4px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel-tab:hover {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.panel-tab.is-selected {
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(38, 36, 36, 0.15);
+  font-weight: 600;
+}
+
+.stage-types {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.stage-type {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+  text-align: center;
+}
+
+.stage-type:hover {
+  background: var(--hover);
+}
+
+.stage-type.is-selected {
+  border-color: var(--accent);
+  background: var(--bar);
+}
+
+.stage-type-map {
+  width: 100%;
+  max-width: 88px;
+}
+
+.stage-type-name {
+  font-size: 15px;
+}
+
+.stage-type.is-selected .stage-type-name {
+  font-weight: 600;
+}
+
+.stage-type-about {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.map-stage {
+  fill: #d9c3a0;
+}
+
+.map-stage-edge {
+  fill: #9c7f55;
+}
+
+.map-room {
+  fill: #2f2d2c;
+}
+
+.map-floor {
+  fill: #55514e;
+}
+
+.map-seat {
+  fill: var(--accent);
+}
+
+.toggle {
+  display: flex;
+  margin-top: 6px;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.toggle input {
+  accent-color: var(--accent-text);
+}
+
+.stage-size {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 8px;
+}
+
+.size-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.size-field input {
+  width: 64px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--text);
+}
+
+.size-field input:focus {
+  outline: 2px solid var(--bar);
+  border-color: var(--accent);
+}
+
+.screen-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0 24px;
+}
+
+.secondary-button {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #ffffff;
+  font-size: 14px;
+}
+
+.secondary-button:hover {
+  border-color: var(--accent);
+}
+
+.screen-name {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.facing-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.facing-field input {
+  width: 68px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--text);
+}
+
+.facing-field input:focus {
+  outline: 2px solid var(--bar);
+  border-color: var(--accent);
+}
+
+.paint-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.paint-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.paint-label input {
+  width: 40px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.paint-hint {
+  font-size: 12px;
+}
+
+.facing-hint {
+  margin-left: 6px;
+  font-size: 12px;
+}
+
+.section-intro {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.screen-controls.is-flush {
+  margin-left: 0;
+}
+
+.screen-fit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 0 0 24px;
+  font-size: 14px;
+}
+
+.screen-fit label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+/* The backdrop library: small previews in a wrapping row; the one on the wall is ringed. */
+.backdrops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.backdrop {
+  position: relative;
+}
+
+.backdrop-preview {
+  display: block;
+  position: relative;
+  width: 84px;
+  height: 56px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: #222;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.backdrop-preview:hover {
+  transform: translateY(-1px);
+}
+
+.backdrop.is-showing .backdrop-preview {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(107, 122, 137, 0.25);
+}
+
+.backdrop-preview img,
+.backdrop-preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.backdrop-tag {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 10px;
+}
+
+/* Remove sits on the preview's corner and shows on hover (always on touch screens). */
+.backdrop-remove {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.backdrop:hover .backdrop-remove,
+.backdrop-remove:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .backdrop-remove,
+  .remove-button {
+    opacity: 1;
+  }
+}
+
+.secondary-button:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.photo-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.progress-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bar);
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 200ms ease;
+}
+
+/* While depth is being worked out there's no percentage, so a short bar slides back and forth. */
+.progress-fill.is-indeterminate {
+  width: 35%;
+  animation: slide 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(-10%);
+  }
+  to {
+    transform: translateX(195%);
+  }
+}
+
+.photo-error {
+  margin: 10px 0 0;
+  color: var(--error);
+  font-size: 14px;
+}
+
+.photo-panel .toggle {
+  margin-top: 10px;
+}
+
+.photo-floor {
+  margin: 12px 0 0;
+}
+
+/* The outline sits exactly over the photo, stretched to its size. */
+.photo-floor-frame {
+  position: relative;
+  line-height: 0;
+}
+
+.photo-floor-frame img {
+  width: 100%;
+  border-radius: 8px;
+}
+
+.photo-floor-frame svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.photo-floor-frame polygon,
+.photo-floor-frame rect {
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.photo-floor-frame .floor-shape {
+  fill: rgba(220, 50, 50, 0.16);
+  stroke: #dc3232;
+}
+
+.photo-floor-frame .piece-shape {
+  fill: rgba(40, 120, 220, 0.22);
+  stroke: #2878dc;
+}
+
+.photo-floor-frame .turntable-shape {
+  fill: none;
+  stroke: #f2c230;
+}
+
+.photo-floor-frame .stair-shape {
+  fill: rgba(40, 170, 90, 0.16);
+  stroke: #1f9d55;
+}
+
+.piece-label.is-stairs {
+  background: #1f9d55;
+}
+
+.photo-floor-frame .ladder-shape {
+  fill: rgba(212, 83, 126, 0.16);
+  stroke: #d4537e;
+}
+
+.piece-label.is-ladder {
+  background: #d4537e;
+}
+
+.photo-floor-frame .pillar-shape {
+  fill: rgba(240, 140, 30, 0.16);
+  stroke: #e0841a;
+}
+
+.photo-floor-frame .bench-shape {
+  fill: rgba(155, 77, 202, 0.16);
+  stroke: #9b4dca;
+}
+
+.piece-label.is-pillar {
+  background: #e0841a;
+}
+
+.piece-label.is-bench {
+  background: #9b4dca;
+}
+
+/* Where the stage photo was taken from: two chips, the chosen one highlighted. */
+.photo-view,
+.turntable-part {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.photo-view-label {
+  font-size: 14px;
+}
+
+.find-stairs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.find-stairs-note {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* One button per kind of set piece, like the "Taken from" choice. */
+.find-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* A name tag just above each piece, centered on it. */
+.piece-label {
+  position: absolute;
+  transform: translate(-50%, -110%);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #2878dc;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.photo-floor figcaption {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* Command box */
+
+.command-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.command-log li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: fade-in 200ms ease-out;
+}
+
+.command-said {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.command-reply {
+  font-size: 15px;
+}
+
+.command-reply.is-error {
+  color: var(--error);
+}
+
+.command-hint {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.command-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+/* One line for a command, growing for a paragraph. */
+.command-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  line-height: 1.4;
+  resize: none;
+}
+
+/* Asking Claude about the parts of a paragraph the app couldn't do. */
+.ask-claude {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bar);
+}
+
+.ask-claude-intro {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.ask-claude-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.command-input:focus {
+  outline: 2px solid var(--bar);
+  border-color: var(--accent);
+}
+
+.primary-button {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--bar);
+  font-weight: 600;
+}
+
+.primary-button:hover {
+  background: #dce2e8;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.example-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.example-chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+/* What stage words mean, under the commands */
+.stage-words {
+  margin-top: 14px;
+  font-size: 14px;
+}
+
+.stage-words summary {
+  cursor: pointer;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.stage-words ul {
+  margin: 6px 0 10px;
+  padding-left: 20px;
+}
+
+.stage-words li {
+  margin-bottom: 4px;
+}
+
+.area-map {
+  display: grid;
+  gap: 4px;
+}
+
+.area-map-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.area-map-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  text-align: center;
+}
+
+.area-map-cell span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.area-map-audience {
+  margin: 2px 0 0;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--bar);
+  text-align: center;
+}
+
+/* Props on stage */
+
+.selected-note {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.prop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One line per piece, like Blender's outliner: a kind picture, the name, then the toggles. */
+.prop-row {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  animation: fade-in 200ms ease-out;
+}
+
+.prop-row:hover {
+  background: var(--hover);
+}
+
+.prop-row.is-selected {
+  border-color: var(--accent);
+  background: var(--bar);
+}
+
+.prop-row.is-folder .prop-label {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.folder-arrow {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.folder-arrow svg {
+  transition: transform 120ms ease-out;
+}
+
+.folder-arrow svg.is-open {
+  transform: rotate(90deg);
+}
+
+.folder-count {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* A folder's pieces sit under it, indented, with a line showing they belong together. */
+.folder-members {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 6px 10px;
+  padding: 0 0 0 8px;
+  border-left: 2px solid var(--bar);
+  list-style: none;
+}
+
+.prop-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  text-align: left;
+}
+
+.prop-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rename-box {
+  flex: 1;
+  min-width: 0;
+  padding: 1px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.rename-box:focus {
+  outline: none;
+}
+
+/* Where the selected piece is and how big, under its row. */
+.prop-detail {
+  margin: 0;
+  padding: 0 8px 4px 32px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.kind-icon {
+  flex: none;
+}
+
+.kind-person {
+  color: #1d9e75;
+}
+
+.kind-camera {
+  color: #7f77dd;
+}
+
+.kind-booth {
+  color: #ba7517;
+}
+
+.kind-furniture {
+  color: #d85a30;
+}
+
+.kind-levels {
+  color: #5f6f80;
+}
+
+.kind-scenery {
+  color: #d4537e;
+}
+
+.kind-garden {
+  color: #3b8a4a;
+}
+
+.kind-lamp,
+.kind-box {
+  color: #888780;
+}
+
+.row-button,
+.row-button-space {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+.row-button {
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 18px;
+}
+
+/* Removing is a hover-only button, so the toggles stay the quiet column on the right. */
+.remove-button {
+  margin-right: 4px;
+  opacity: 0;
+}
+
+.prop-row:hover .remove-button,
+.remove-button:focus-visible {
+  opacity: 1;
+}
+
+.row-button-space {
+  margin-right: 4px;
+}
+
+.save-set {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.save-set input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--text);
+}
+
+.save-set input:focus {
+  outline: 2px solid var(--bar);
+  border-color: var(--accent);
+}
+
+.share-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.share-about {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.share-status {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.share-status p {
+  margin: 0 0 6px;
+}
+
+.share-status.is-error {
+  color: var(--error);
+}
+
+.share-status input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.saved-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* Saved sets as cards, like a game's saves: a picture of the stage, its name, when it was saved. */
+.new-set-button {
+  margin-bottom: 10px;
+}
+
+.set-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set-card {
+  position: relative;
+}
+
+.set-card-open {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.set-card-open:hover {
+  border-color: var(--accent);
+}
+
+.set-card.is-current .set-card-open {
+  border-color: var(--accent);
+  background: var(--bar);
+}
+
+.set-card-picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  margin-bottom: 4px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.set-card-picture.is-blank {
+  display: grid;
+  place-items: center;
+  background: var(--bar);
+  color: var(--accent-text);
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.set-card-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.set-card-when {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* Delete sits on the picture's corner, shown on hover (always on touch screens). */
+.set-card-delete {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--text-muted);
+  font-size: 16px;
+  opacity: 0;
+}
+
+.set-card:hover .set-card-delete,
+.set-card-delete:focus-visible {
+  opacity: 1;
+}
+
+.set-card-delete:hover {
+  color: var(--error);
+}
+
+@media (hover: none) {
+  .set-card-delete {
+    opacity: 1;
+  }
+}
+
+.row-button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.remove-button:hover:not(:disabled) {
+  color: var(--error);
+}
+
+.row-button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* Unlocked padlocks stay faint until hovered; locked ones are always visible. */
+.lock-button {
+  opacity: 0.35;
+}
+
+.prop-row:hover .lock-button,
+.lock-button.is-locked {
+  opacity: 1;
+}
+
+.lock-button.is-locked {
+  color: var(--text);
+}
+
+/* Shown pieces' eyes stay faint until hovered, like padlocks; a hidden piece's closed eye is
+   always visible, and its name dims. */
+.eye-button {
+  opacity: 0.35;
+}
+
+.prop-row:hover .eye-button,
+.eye-button.is-off {
+  opacity: 1;
+}
+
+.prop-row.is-hidden .prop-name {
+  opacity: 0.45;
+}
+
+/* Looking through a camera: its button is lit. */
+.look-button {
+  color: var(--accent);
+}
+
+.look-button.is-on {
+  background: var(--bar);
+}
+
+.empty-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.add-more {
+  margin: 8px 0 14px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* One button per kind of prop, in as many columns as fit. */
+.add-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+
+.add-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.add-button:hover {
+  border-color: var(--accent);
+  background: var(--bar);
+}
+
+.add-button:active {
+  transform: translateY(1px);
+}
+
+.add-name {
+  font-size: 15px;
+}
+
+.add-size {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.add-button.is-draw {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.add-drawing {
+  position: relative;
+  display: flex;
+}
+
+.add-drawing .add-button {
+  flex: 1;
+}
+
+/* Edit and remove stay visible, so they're easy to find. */
+.drawing-buttons {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+}
+
+.drawing-button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.drawing-button:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.add-picture {
+  width: 100%;
+  height: 44px;
+  margin-bottom: 3px;
+  object-fit: contain;
+}
+
+/* The drawing pad: a dialog over everything else. */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(38, 36, 36, 0.4);
+  animation: fade-in 150ms ease-out;
+}
+
+.drawing-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(460px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 8px 30px rgba(38, 36, 36, 0.25);
+}
+
+.drawing-title {
+  margin: 0;
+  font-size: 20px;
+}
+
+.drawing-pad .section-intro {
+  margin: 0;
+}
+
+.drawing-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drawing-colors,
+.drawing-brushes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(38, 36, 36, 0.25);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.swatch.is-selected {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chip-button {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 14px;
+}
+
+.chip-button:hover {
+  border-color: var(--accent);
+}
+
+.chip-button.is-selected {
+  border-color: var(--accent);
+  background: var(--bar);
+  font-weight: 600;
+}
+
+/* Light gray, so white paint still shows; it's not part of the cutout. */
+.drawing-canvas {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ece9e5;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.drawing-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.drawing-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.drawing-field input {
+  width: 72px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--text);
+}
+
+.drawing-field input[type='text'] {
+  width: 160px;
+}
+
+.drawing-field input:focus {
+  outline: 2px solid var(--bar);
+  border-color: var(--accent);
+}
+
+.drawing-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+/* Narrow windows: stage on top, panel below. */
+@media (max-width: 860px) {
+  /* On a narrow screen the panels go under the stage, one after the other; they can still be
+     closed or hidden, but not moved or resized. */
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-rows: 60vh auto auto;
+    grid-template-areas: 'view' 'panel0' 'panel1';
+    height: auto;
+  }
+
+  .app.panels-hidden {
+    grid-template-rows: 100vh;
+  }
+
+  .panel-splitter,
+  .panel-dock-button[aria-label^='Panel on'] {
+    display: none;
+  }
+
+  .panel {
+    border-top: 1px solid var(--line);
+  }
+
+  /* The handle buttons wrap, instead of running off the screen. */
+  .handle-modes {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .view-toolbar {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+  }
+
+  .storyboard {
+    --frame-width: 160px;
+  }
+
+  .viewport.has-storyboard .photo-banner,
+  .viewport.has-storyboard .view-pad {
+    bottom: 236px;
+  }
+}
+
+/* Narrow windows and touch screens: every control is at least 44 px, big enough for a finger. */
+@media (max-width: 860px), (pointer: coarse) {
+  .handle-mode,
+  .view-button,
+  .panel-tab,
+  .example-chip,
+  .primary-button,
+  .secondary-button,
+  .chip-button,
+  .command-input,
+  input[type='text'],
+  input[type='number'],
+  select {
+    min-height: 44px;
+  }
+
+  input[type='color'] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* A checkbox is tapped through its whole label row. */
+  .toggle {
+    min-height: 44px;
+    margin-top: 0;
+  }
+
+  .row-button,
+  .row-button-space {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* The Story tab: a story in, a prompt out for Claude, its answer back in, and the scenes shot. */
+.story-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.story-text,
+.story-answer {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  resize: vertical;
+}
+
+.story-text:focus,
+.story-answer:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.story-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.story-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding-left: 20px;
+}
+
+.story-steps li::marker {
+  color: var(--text-muted);
+}
+
+.story-note {
+  margin-left: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.story-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.story-picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--bar);
+}
+
+.story-picture.is-blank {
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.story-card-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.story-card-title {
+  font-weight: 600;
+}
+
+.story-card-description {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.story-problems {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.story-problems ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.story-open {
+  margin-top: 4px;
+}
+
+/* Choosing among a set's storyboards, and naming the one showing. */
+.board-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.board-select {
+  flex: 1;
+  min-width: 140px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  font: inherit;
+  color: var(--text);
+}
+
+.board-name {
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+}
+
+.board-name:focus,
+.board-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.story-note-line {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.story-card.is-looking .story-picture {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Over the stage while a story scene is shown through its camera. */
+.story-look-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 28px);
+  padding: 6px 6px 6px 14px;
+  border-radius: 10px;
+  background: rgba(32, 34, 38, 0.88);
+  color: #f2f4f6;
+  font-size: 14px;
+  transform: translateX(-50%);
+}
+
+/* A wall that has a backdrop hung on it. */
+.chip-button.has-backdrop::after {
+  content: ' •';
+  color: var(--accent-text);
+}
+
+/* The clean view: only the world shows, for watching or recording it. */
+.app.clean-view .view-toolbar,
+.app.clean-view .view-hint,
+.app.clean-view .photo-banner,
+.app.clean-view .story-look-bar {
+  display: none;
+}

@@ -1,0 +1,45 @@
+{
+  "name": "stage-sandbox",
+  "private": true,
+  "version": "1.0.0",
+  "description": "A 3D stage in the browser for sketching set designs with stage directions.",
+  "license": "MIT",
+  "homepage": "https://elliwhen.github.io/stage-sandbox/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/elliwhen/stage-sandbox.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "deploy": "tsc -b && vite build --base=/stage-sandbox/ && gh-pages --dist dist --nojekyll --repo https://github.com/elliwhen/stage-sandbox.git"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@huggingface/transformers": "^4.3.1",
+    "fflate": "^0.8.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.186.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.186.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "fast-check": "^4.10.2",
+    "gh-pages": "^6.3.0",
+    "oxlint": "^1.88.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.3.4",
+    "vitest": "^5.0.5"
+  }
+}

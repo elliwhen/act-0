@@ -162,7 +162,9 @@ function tally() {
 // Each kind of ending must show up in at least this share of the runs.
 const AT_LEAST = 0.1;
 
-describe('rules every walk follows, on random stages', () => {
+// 500 random stages per rule take about 1.5 s here but can pass 5 s on a busy CI machine, so
+// this group gets more time rather than fewer stages.
+describe('rules every walk follows, on random stages', { timeout: 30_000 }, () => {
   it('walking a number of steps one way', () => {
     const { endings, count } = tally();
     fc.assert(

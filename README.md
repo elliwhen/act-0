@@ -9,7 +9,7 @@
 
 <p>
   <img src="docs/orchestra.jpg" width="49%" alt="The same set from the orchestra seats">
-  <img src="docs/from-the-stage.jpg" width="49%" alt="Looking out from the stage at the orchestra, balcony, and box seats">
+  <img src="docs/from-the-stage.jpg" width="49%" alt="Looking out from the stage at the orchestra, mezzanine, and box seats, with the area lights on">
 </p>
 
 Pick a stage, type stage directions, and the set builds itself. No install, no account, and your work stays in your browser.

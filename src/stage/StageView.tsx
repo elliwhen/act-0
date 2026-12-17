@@ -238,6 +238,8 @@ interface StageViewProps {
   selection: string[];
   showAreas: boolean;
   showAudience: boolean;
+  // The end-on house's walls and ceiling around the seats.
+  showWalls: boolean;
   showNames: boolean;
   handleMode: HandleMode;
   // A click on a prop (or on empty space, with null). `additive` is true with Shift held.
@@ -308,6 +310,7 @@ export function StageView({
   selection,
   showAreas,
   showAudience,
+  showWalls,
   showNames,
   handleMode,
   onSelect,
@@ -1202,6 +1205,20 @@ export function StageView({
   useEffect(() => {
     threeRef.current!.audience.visible = showAudience && photoStage === null;
   }, [showAudience, photoStage]);
+
+  // The house's walls, and its section labels (orchestra, mezzanine, boxes) with the stage areas.
+  // The house is rebuilt when the stage changes, so this runs again then.
+  useEffect(() => {
+    const audience = threeRef.current!.audience;
+    const shell = audience.getObjectByName('house shell');
+    if (shell) {
+      shell.visible = showWalls;
+    }
+    const labels = audience.getObjectByName('section labels');
+    if (labels) {
+      labels.visible = showAreas;
+    }
+  }, [showWalls, showAreas, stageType, stageWidth, stageDepth]);
 
   // Name tags are shown or hidden in place; rebuilt props read the latest setting from the ref.
   // Seen through a person's eyes, tags would hang in their face, so they hide there.

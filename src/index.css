@@ -670,6 +670,11 @@ button {
   accent-color: var(--accent-text);
 }
 
+/* A switch that belongs to the one above it, like the theater walls under the seating. */
+.toggle-nested {
+  margin-left: 24px;
+}
+
 .stage-size {
   display: flex;
   gap: 12px;

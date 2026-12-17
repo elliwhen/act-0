@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 import { areaAbbreviation, areaPosition, type StageArea } from './directions';
 import { LABEL_FONT } from './labelFont';
+import { lightLabel } from './lightLabel';
 import { buildRoom } from './room';
+import { arenaBank, blackBoxRisers, endOnHouse } from './seating';
 import type { StageDims } from './scene';
 import { backWall, blackBoxRoom, WALL_HEIGHT, WALL_THICKNESS, type WallSide } from './screen';
 import type { StageType } from './stageTypes';
@@ -48,25 +50,6 @@ function floorLabel(text: string, color: string, size: number): THREE.Mesh {
   return label;
 }
 
-// Rows of audience seating, stepping up away from the stage. `facing` turns the whole bank
-// to face the stage from that side.
-function seatingBank(width: number, rows: number, distance: number, facing: number, material: THREE.Material) {
-  const bank = new THREE.Group();
-  const rowDepth = 0.9;
-  for (let row = 0; row < rows; row++) {
-    const riser = 0.35 * row;
-    const z = distance + row * rowDepth;
-    // Each row is a riser step with a seat and a seat back, so it reads as seating.
-    if (riser > 0) {
-      bank.add(block(width, riser, rowDepth, material, 0, riser / 2, z));
-    }
-    bank.add(block(width - 0.2, 0.45, 0.45, material, 0, riser + 0.225, z - 0.1));
-    bank.add(block(width - 0.2, 0.5, 0.08, material, 0, riser + 0.7, z + 0.15));
-  }
-  bank.rotation.y = facing;
-  return bank;
-}
-
 // The nine stage areas as faint lines and labels, so directions are easy to learn.
 export function buildAreaGuide(dims: StageDims, lineColor: string): THREE.Group {
   const { width, depth, floorHeight } = dims;
@@ -87,7 +70,9 @@ export function buildAreaGuide(dims: StageDims, lineColor: string): THREE.Group 
   for (const row of ROWS) {
     for (const side of SIDES) {
       const area = { row, side };
-      const label = floorLabel(areaAbbreviation(area), lineColor, 1.1);
+      // Each area's name in light on the floor, as if from high above: it lands on anyone standing there.
+      const label = lightLabel(areaAbbreviation(area), 1.6, true);
+      label.rotation.x = -Math.PI / 2;
       const { x, z } = areaPosition(area, dims);
       label.position.set(x, y, z);
       guide.add(label);
@@ -112,7 +97,7 @@ export function buildStage(stageType: StageType, dims: StageDims): { stage: THRE
     const backWallMesh = block(wall.width, WALL_HEIGHT, WALL_THICKNESS, surface('#d9dde2'), 0, WALL_HEIGHT / 2, wall.z);
     const leftWing = block(0.15, 4.5, 1.4, surface('#2c2a29'), width / 2 + 0.8, floorHeight + 2.25, -depth / 4);
     const rightWing = block(0.15, 4.5, 1.4, surface('#2c2a29'), -width / 2 - 0.8, floorHeight + 2.25, -depth / 4);
-    const seats = seatingBank(width + 2, 3, depth / 2 + 2.5, 0, surface('#c3c9cf'));
+    const seats = endOnHouse(width, depth);
     seats.userData.side = 'front';
     stage.add(houseFloor, deck, backWallMesh, leftWing, rightWing);
     audience.add(seats);
@@ -122,7 +107,6 @@ export function buildStage(stageType: StageType, dims: StageDims): { stage: THRE
   } else if (stageType === 'arena') {
     const houseFloor = block(houseSize, 0.02, houseSize, surface('#e7e3dd'), 0, -0.01, 0);
     const actingFloor = block(width, 0.02, depth, surface(STAGE_BLACK, 0.85), 0, 0.001, 0);
-    const seatMaterial = surface('#c3c9cf');
     stage.add(houseFloor, actingFloor);
     // One bank of seats on each side, all facing the middle.
     // Turned to face the middle from downstage (front), stage left, upstage (back), and stage right.
@@ -133,7 +117,7 @@ export function buildStage(stageType: StageType, dims: StageDims): { stage: THRE
       [-Math.PI / 2, 'right'],
     ];
     for (const [facing, side] of sides) {
-      const bank = seatingBank(width, 3, depth / 2 + 1.2, facing, seatMaterial);
+      const bank = arenaBank(width, depth / 2 + 1.2, facing);
       // Which side it's on, so a backdrop hung there takes its place.
       bank.userData.side = side;
       audience.add(bank);
@@ -161,7 +145,7 @@ export function buildStage(stageType: StageType, dims: StageDims): { stage: THRE
       [-width / 2, depth / 2],
     ].map(([x, z]) => new THREE.Vector3(x, 0.015, z));
     const tape = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(corners), tapeMaterial);
-    const seats = seatingBank(width, 3, depth / 2 + 1.5, 0, surface('#3a3a3d'));
+    const seats = blackBoxRisers(width, depth / 2 + 1.5);
     seats.userData.side = 'front';
     // A pipe grid overhead, where the lights hang.
     const pipeMaterial = new THREE.MeshStandardMaterial({ color: '#555', metalness: 0.6, roughness: 0.4 });

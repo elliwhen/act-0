@@ -238,6 +238,8 @@ export default function App() {
   const [showAreas, setShowAreas] = useState(true);
   // Seating is hidden while designing, so it doesn't block the view; turn it on for demos.
   const [showAudience, setShowAudience] = useState(false);
+  // An end-on stage's house has walls and a ceiling around the seats; they can be hidden.
+  const [showWalls, setShowWalls] = useState(true);
   const [showNames, setShowNames] = useState(true);
   const [handleMode, setHandleMode] = useState<HandleMode>('move');
   // The projector's backdrop library, each with a link the page can show it from.
@@ -1531,12 +1533,18 @@ export default function App() {
         />
         <label className="toggle">
           <input type="checkbox" checked={showAreas} onChange={() => setShowAreas(!showAreas)} />
-          Show stage areas (DSL, CS, USR…)
+          Show area lights (DSL, CS, MEZZ…)
         </label>
         <label className="toggle">
           <input type="checkbox" checked={showAudience} onChange={() => setShowAudience(!showAudience)} />
           Show audience seating
         </label>
+        {showAudience && scene.stageType === 'endOn' && (
+          <label className="toggle toggle-nested">
+            <input type="checkbox" checked={showWalls} onChange={() => setShowWalls(!showWalls)} />
+            Show theater walls
+          </label>
+        )}
         <label className="toggle">
           <input type="checkbox" checked={showNames} onChange={() => setShowNames(!showNames)} />
           Show names above pieces
@@ -1672,6 +1680,7 @@ export default function App() {
           selection={shotScene || cleanView ? NO_SELECTION : selection}
           showAreas={showAreas && !cleanView}
           showAudience={showAudience}
+          showWalls={showWalls}
           showNames={showNames && !cleanView}
           handleMode={handleMode}
           onSelect={shotScene ? ignoreStageEdit : select}

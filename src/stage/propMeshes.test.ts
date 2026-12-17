@@ -1,25 +1,7 @@
+import './testCanvas';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { buildPropMesh } from './propMeshes';
-
-// The tests run without a browser, so materials paint their textures on a canvas that draws
-// nothing; only the pieces' shapes are checked.
-const blankImage = (width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4), width, height });
-const blankContext: unknown = new Proxy(
-  {},
-  {
-    get: (_target, name) =>
-      name === 'getImageData'
-        ? (_x: number, _y: number, width: number, height: number) => blankImage(width, height)
-        : name === 'createImageData'
-          ? (width: number, height: number) => blankImage(width, height)
-          : () => ({ addColorStop: () => undefined }),
-    set: () => true,
-  },
-);
-globalThis.document ??= {
-  createElement: () => ({ width: 0, height: 0, getContext: () => blankContext }),
-} as unknown as Document;
 
 // How big a built piece comes out, in meters.
 function builtSize(kind: 'box', width: number, depth: number, height: number) {

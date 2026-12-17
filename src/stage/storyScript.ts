@@ -21,7 +21,7 @@ export const MAX_STORY = 20000;
 export type Lens = 'wide' | 'medium' | 'close';
 
 export interface ShotPlan {
-  // A person's or piece's name ("Neighbor"), or a stage area ("center stage").
+  // A person's or piece's name ("Visitor"), or a stage area ("center stage").
   lookAt: string;
   // The stage area the camera shoots from, as seen from the thing looked at.
   from: string;
@@ -78,13 +78,13 @@ Answer with only one JSON object in a \`\`\`json code block, in this shape:
 
 {
   "stage": { "type": "room", "widthFeet": 40, "depthFeet": 30 },
-  "set": ["add a booth named Food Navigator stage left", "add a woman named Neighbor with long brown hair in a green T-shirt downstage right"],
+  "set": ["add a booth named Info Desk stage left", "add a woman named Visitor with long brown hair in a green T-shirt downstage right"],
   "scenes": [
     {
       "title": "Short title",
       "description": "One or two sentences: what happens, and any line spoken.",
-      "directions": ["Neighbor walks to Food Navigator", "turn Neighbor to face stage left"],
-      "camera": { "lookAt": "Neighbor", "from": "downstage left", "distanceFeet": 10, "heightFeet": 5, "lens": "medium" }
+      "directions": ["Visitor walks to Info Desk", "turn Visitor to face stage left"],
+      "camera": { "lookAt": "Visitor", "from": "downstage left", "distanceFeet": 10, "heightFeet": 5, "lens": "medium" }
     }
   ]
 }

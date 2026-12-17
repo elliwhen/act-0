@@ -772,16 +772,16 @@ describe("seeing from a person's view", () => {
   });
 });
 
-describe('a resource fair', () => {
+describe('a community fair', () => {
   it('adds a booth with its name', () => {
-    const { scene } = run(['add a booth named Healthcare stage right']);
+    const { scene } = run(['add a booth named Welcome stage right']);
     expect(scene.props).toHaveLength(1);
-    expect(scene.props[0]).toMatchObject({ kind: 'booth', name: 'Healthcare' });
+    expect(scene.props[0]).toMatchObject({ kind: 'booth', name: 'Welcome' });
     expect(scene.props[0].x).toBeLessThan(0);
   });
 
   it('adds people as women or men, keeping it with them', () => {
-    const { scene } = run(['add a woman named Neighbor', 'add two men']);
+    const { scene } = run(['add a woman named Visitor', 'add two men']);
     expect(scene.props.map((prop) => [prop.kind, prop.look?.body])).toEqual([
       ['person', 'woman'],
       ['person', 'man'],
@@ -796,10 +796,10 @@ describe('a resource fair', () => {
 });
 
 describe('describing how people look', () => {
-  it("adds Elli's neighbor exactly as described", () => {
-    const { scene, message } = run(['add a woman named Neighbor with long brown hair in a green T-shirt and jeans holding flyers']);
+  it("adds a visitor exactly as described", () => {
+    const { scene, message } = run(['add a woman named Visitor with long brown hair in a green T-shirt and jeans holding flyers']);
     expect(scene.props).toHaveLength(1);
-    expect(scene.props[0]).toMatchObject({ kind: 'person', name: 'Neighbor' });
+    expect(scene.props[0]).toMatchObject({ kind: 'person', name: 'Visitor' });
     expect(scene.props[0].look).toEqual({
       body: 'woman',
       hairStyle: 'long',
@@ -820,12 +820,12 @@ describe('describing how people look', () => {
 
   it('dresses someone already on stage, keeping the rest of their look', () => {
     const { scene, message } = run([
-      'add a woman named Neighbor with long hair',
-      'dress Neighbor in a red blouse',
-      'give Neighbor a badge',
+      'add a woman named Visitor with long hair',
+      'dress Visitor in a red blouse',
+      'give Visitor a badge',
     ]);
     expect(scene.props[0].look).toEqual({ body: 'woman', hairStyle: 'long', top: 'blouse', topColor: '#a8443c', carrying: 'badge' });
-    expect(message).toBe('Dressed Neighbor: a staff badge.');
+    expect(message).toBe('Dressed Visitor: a staff badge.');
   });
 
   it('dresses whoever is selected as "her"', () => {
@@ -871,20 +871,20 @@ describe('cameras, for storyboard shots', () => {
 });
 
 describe('hiding and showing pieces, as in Blender', () => {
-  const fair = ['add a camera named Frame 1', 'add a camera named Frame 2', 'add a woman named Neighbor', 'add a table'];
+  const fair = ['add a camera named Frame 1', 'add a camera named Frame 2', 'add a woman named Visitor', 'add a table'];
   const hidden = (result: CommandResult) => result.scene.props.filter((prop) => prop.hidden).map(propLabel);
 
   it('hides all the cameras, or all the people, and shows them again', () => {
     const cameras = run([...fair, 'hide the cameras']);
     expect(hidden(cameras)).toEqual(['Frame 1', 'Frame 2']);
     expect(cameras.message).toMatch(/^Hid 2 cameras\./);
-    expect(hidden(run([...fair, 'hide all people']))).toEqual(['Neighbor']);
+    expect(hidden(run([...fair, 'hide all people']))).toEqual(['Visitor']);
     expect(hidden(run([...fair, 'hide the cameras', 'show the cameras']))).toEqual([]);
   });
 
   it('hides one piece by name, and shows everything at once', () => {
     expect(hidden(run([...fair, 'hide Frame 2']))).toEqual(['Frame 2']);
-    expect(hidden(run([...fair, 'hide the cameras', 'hide Neighbor', 'show everything']))).toEqual([]);
+    expect(hidden(run([...fair, 'hide the cameras', 'hide Visitor', 'show everything']))).toEqual([]);
   });
 
   it('lets go of what it hides, and hides locked pieces too', () => {

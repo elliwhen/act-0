@@ -20,10 +20,10 @@ function run(commands: string[], start: Scene = EMPTY_SCENE): CommandResult {
 
 const fair = run([
   'set the stage to 40 by 30 feet',
-  'add a booth named Housing Help stage right',
-  'add a booth named Food Navigator stage left',
-  'add a woman named Neighbor downstage',
-  'add a man named Navigator upstage left',
+  'add a booth named Book Sale stage right',
+  'add a booth named Info Desk stage left',
+  'add a woman named Visitor downstage',
+  'add a man named Guide upstage left',
   'add a camera named Frame 2 downstage right',
   'add a camera named Frame 1 downstage left',
   'add a table center stage',
@@ -38,7 +38,7 @@ describe('the On stage list, in folders by kind', () => {
   });
 
   it("leaves out pieces in a named group (they're listed under it) and kinds with nothing on stage", () => {
-    const grouped = run(['group Neighbor and Navigator as Visitors'], fair).scene;
+    const grouped = run(['group Visitor and Guide as Visitors'], fair).scene;
     const people = kindFolders(grouped).find((folder) => folder.kind === 'person');
     expect(people).toBeUndefined();
     expect(kindFolders(EMPTY_SCENE)).toEqual([]);

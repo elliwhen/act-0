@@ -295,7 +295,7 @@ function parseAdd(rest: string): ParseResult {
     const tryInstead = `Try a stage area, like "add ${what} center stage".`;
     return { error: `I can't place things beside other things yet. ${tryInstead}` };
   }
-  // "a woman with long hair in a green T-shirt named Neighbor", or the description after the name.
+  // "a woman with long hair in a green T-shirt named Visitor", or the description after the name.
   const description = DESCRIPTION_START.exec(` ${described}`);
   let look: Partial<PersonLook> | undefined;
   if (description) {
@@ -361,7 +361,7 @@ function unknownLookMessage(unknown: string[]): string {
   return `I didn't catch "${unknown.join(' ')}" about how they look. Try hair ("long brown hair", "hair in a bun"), a top ("a green T-shirt", "a white blouse", "a blue shirt"), "jeans" or "black pants", "white sneakers", "holding flyers", or "a badge".`;
 }
 
-// "dress Neighbor in a red blouse", "give her long hair", "Phoebe wears jeans": a new look for
+// "dress Visitor in a red blouse", "give her long hair", "Phoebe wears jeans": a new look for
 // someone already on stage. The person is the shortest start of the phrase that leaves a
 // description that reads fully.
 function parseDescribe(text: string): ParseResult | null {

@@ -9,7 +9,7 @@ const friday = new Date('2026-11-27T15:42:00');
 const fair: Scene = {
   ...EMPTY_SCENE,
   title: 'Resource Fair',
-  notes: 'Building rapport, scenario 1.',
+  notes: 'First meeting, scenario 1.',
   startedAt: monday.toISOString(),
   editedAt: monday.toISOString(),
 };

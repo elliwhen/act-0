@@ -1,7 +1,7 @@
 import type { PointerEvent } from 'react';
 
 interface ViewPadProps {
-  // Who is being moved, for the buttons' names ("Walk Neighbor forward").
+  // Who is being moved, for the buttons' names ("Walk Visitor forward").
   who: string;
   // A button pressed or let go, named like the key it stands for (KeyW, TurnLeft).
   onHold: (key: string) => void;

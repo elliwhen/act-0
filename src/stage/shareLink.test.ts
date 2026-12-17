@@ -20,9 +20,9 @@ function build(commands: string[]): Scene {
 const fair = {
   ...build([
     'set the stage to 40 by 30 feet',
-    'add a booth named Healthcare stage right',
-    'add a booth named Food Navigator stage left',
-    'add a woman named Neighbor',
+    'add a booth named Welcome stage right',
+    'add a booth named Info Desk stage left',
+    'add a woman named Visitor',
     'add a table downstage',
   ]),
   stageType: 'room' as const,
@@ -50,7 +50,7 @@ describe('sharing a set by link', () => {
 
   it('keeps how people look', () => {
     const opened = sharedSet(shareLink(fair));
-    expect(opened?.props.find((prop) => prop.name === 'Neighbor')?.look).toEqual({ body: 'woman' });
+    expect(opened?.props.find((prop) => prop.name === 'Visitor')?.look).toEqual({ body: 'woman' });
   });
 
   it('makes a link short enough to paste in a message', () => {

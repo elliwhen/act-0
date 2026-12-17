@@ -31,8 +31,8 @@ describe('the storyboard', () => {
   });
 
   it('keeps a caption with its camera, trimmed and kept short', () => {
-    const captioned = applyCommand(scene, { action: 'caption', id: 'c1', text: '  Opening: "Hi. Someone at the healthcare booth…"  ' }, []);
-    expect(captioned.scene.props.find((prop) => prop.id === 'c1')?.caption).toBe('Opening: "Hi. Someone at the healthcare booth…"');
+    const captioned = applyCommand(scene, { action: 'caption', id: 'c1', text: '  Opening: "Hi. The front desk sent me…"  ' }, []);
+    expect(captioned.scene.props.find((prop) => prop.id === 'c1')?.caption).toBe('Opening: "Hi. The front desk sent me…"');
     const long = applyCommand(scene, { action: 'caption', id: 'c1', text: 'x'.repeat(500) }, []);
     expect(long.scene.props.find((prop) => prop.id === 'c1')?.caption).toHaveLength(MAX_CAPTION);
     const cleared = applyCommand(captioned.scene, { action: 'caption', id: 'c1', text: '   ' }, []);

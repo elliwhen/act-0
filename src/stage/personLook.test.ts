@@ -34,7 +34,7 @@ describe('how a person looks', () => {
 });
 
 describe('reading how someone looks from words', () => {
-  it("reads Elli's neighbor", () => {
+  it("reads a visitor's description", () => {
     expect(describedLook('long brown hair in a green T-shirt and jeans holding flyers')).toEqual({
       look: { hairStyle: 'long', hair: '#5a3626', top: 'tee', topColor: '#5f8f5a', bottomColor: '#4a5a78', carrying: 'flyers' },
     });

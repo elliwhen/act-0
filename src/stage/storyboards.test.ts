@@ -34,8 +34,8 @@ describe('several storyboards on one set', () => {
   });
 
   it('renames one, ignoring a blank name', () => {
-    const named = renamed(first, first.active, '  Building rapport  ', now);
-    expect(activeBoard(named).name).toBe('Building rapport');
+    const named = renamed(first, first.active, '  First meeting  ', now);
+    expect(activeBoard(named).name).toBe('First meeting');
     expect(renamed(named, first.active, '   ', now)).toBe(named);
   });
 
@@ -50,7 +50,7 @@ describe('several storyboards on one set', () => {
     expect(original.pictures).toEqual(['data:image/jpeg;base64,A']);
   });
 
-  it('deletes one, switching to a neighbor, and keeps an empty one when the last goes', () => {
+  it('deletes one, switching to a visitor, and keeps an empty one when the last goes', () => {
     const three = created(created(first, makeId, now), makeId, now);
     const [one, two, last] = three.boards;
     const withoutLast = deleted(three, last.id, makeId, now);

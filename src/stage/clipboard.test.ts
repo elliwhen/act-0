@@ -17,7 +17,7 @@ function build(commands: string[]): CommandResult {
   return result;
 }
 
-const { scene } = build(['add a chair center stage', 'add an actor named Neighbor stage left', 'lock neighbor', 'hide neighbor']);
+const { scene } = build(['add a chair center stage', 'add an actor named Visitor stage left', 'lock visitor', 'hide visitor']);
 let made = 0;
 const makeId = () => `copy${++made}`;
 const byName = (stage: Scene, label: string) => stage.props.find((prop) => propLabel(prop) === label)!;
@@ -35,12 +35,12 @@ describe('copy and paste', () => {
   });
 
   it('gives a named piece a free name, and the copy comes in unlocked and showing', () => {
-    const neighbor = byName(scene, 'Neighbor');
-    const once = pasted(scene, [neighbor], 1, makeId).scene;
-    const copy = byName(once, 'Neighbor 2');
+    const visitor = byName(scene, 'Visitor');
+    const once = pasted(scene, [visitor], 1, makeId).scene;
+    const copy = byName(once, 'Visitor 2');
     expect(copy.locked).toBeFalsy();
     expect(copy.hidden).toBeFalsy();
-    expect(byName(pasted(once, [neighbor], 2, makeId).scene, 'Neighbor 3')).toBeDefined();
+    expect(byName(pasted(once, [visitor], 2, makeId).scene, 'Visitor 3')).toBeDefined();
   });
 
   it('moves each paste further along, so copies don\'t stack', () => {

@@ -7,7 +7,7 @@ import { footprint, nextNumber, type Prop, propLabel, type Scene } from './scene
 // paste doesn't sit on the first.
 export const PASTE_STEP = 0.5;
 
-// A name no piece on stage has yet: "Neighbor 2", "Neighbor 3".
+// A name no piece on stage has yet: "Visitor 2", "Visitor 3".
 function freeName(name: string, props: Prop[]): string {
   const taken = new Set(props.map((prop) => propLabel(prop).toLowerCase()));
   let number = 2;

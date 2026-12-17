@@ -84,7 +84,7 @@ ACT 0 has no server and no accounts. Your sets, photos, and storyboards stay in 
 
 ## Credits
 
-Built by Elli as an independent project for CS 124 at the University of Illinois, written together with [Claude Code](https://claude.com/claude-code).
+Built by Elli, written together with [Claude Code](https://claude.com/claude-code).
 
 Open-source pieces it stands on, each under its own license:
 

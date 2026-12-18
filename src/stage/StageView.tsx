@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildAreaGuide, buildStage } from './buildStage';
+import { ledWall } from './ledWall';
 import type { DepthMap } from './depthMessages';
 import { type FloorFinding, planeAt } from './findFloor';
 import type { PhotoBox } from './findStairs';
@@ -176,6 +177,8 @@ function photoOrbit(controls: OrbitControls, camera: THREE.PerspectiveCamera) {
 export interface ScreenMedia {
   url: string;
   kind: ScreenMediaKind;
+  // Painted scenery (a brick wall, a garden) rather than a picture or video on an LED wall.
+  painted?: boolean;
 }
 
 // A backdrop on a side other than the projector's wall: its picture or video (none yet while
@@ -185,6 +188,7 @@ export interface SideMedia {
   url?: string;
   kind: ScreenMediaKind;
   fit: ScreenFit;
+  painted?: boolean;
 }
 
 // A camera's new aim (radians), and, if it flew or zoomed, its spot and lens height (meters) and
@@ -1103,7 +1107,7 @@ export function StageView({
     replaceChildren(three.sideScreens, new THREE.Group().add(...panels.map(({ panel }) => panel)));
     sideVideos.current = [];
     const cleanups = panels.map(({ panel, surface, wall }) =>
-      hangMedia(panel, surface, wall.url ? { url: wall.url, kind: wall.kind } : null, wall.fit, (video) => {
+      hangMedia(panel, surface, wall.url ? { url: wall.url, kind: wall.kind, painted: wall.painted } : null, wall.fit, (video) => {
         sideVideos.current.push(video);
       }),
     );
@@ -1482,6 +1486,22 @@ function hangMedia(
   const project = (map: THREE.Texture, mediaAspect: number) => {
     map.colorSpace = THREE.SRGBColorSpace;
     const material = new THREE.MeshBasicMaterial({ map, toneMapped: false });
+    // A picture or video plays on an LED wall; painted scenery stays painted on the wall.
+    if (!media?.painted) {
+      if (cancelled) {
+        return;
+      }
+      let shown = size;
+      if (fit === 'whole') {
+        shown = wholeFit(mediaAspect, size);
+      } else {
+        const crop = coverCrop(mediaAspect, size.width / size.height);
+        map.repeat.set(crop.repeatX, crop.repeatY);
+        map.offset.set(crop.offsetX, crop.offsetY);
+      }
+      replaceChildren(target, new THREE.Group().add(ledWall(size, shown, material)));
+      return;
+    }
     if (fit === 'whole') {
       show(material, wholeFit(mediaAspect, size), true);
       return;
@@ -1545,7 +1565,8 @@ function lit(three: Three, scene: Scene) {
     three.world.background.copy(daylit).multiplyScalar(look.backdrop);
   }
   three.environment.traverse((object) => {
-    if (object instanceof THREE.RectAreaLight) {
+    // A room's window daylight follows the look; an LED wall's light keeps its picture's color.
+    if (object instanceof THREE.RectAreaLight && object.name !== 'led glow') {
       object.color.copy(look.windowColor);
       object.intensity = look.windowIntensity;
     }

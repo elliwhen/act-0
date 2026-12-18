@@ -92,7 +92,7 @@ import {
 } from './stage/savedSets';
 import { FLY_KEYS } from './stage/personView';
 import { pasted } from './stage/clipboard';
-import { PAINTED_BACKDROPS, paintedBackdropUrl } from './stage/paintedBackdrops';
+import { isPaintedBackdrop, PAINTED_BACKDROPS, paintedBackdropUrl } from './stage/paintedBackdrops';
 import { paragraphCommands, paragraphPrompt, readCommandsAnswer } from './stage/paragraph';
 import {
   closed,
@@ -469,12 +469,18 @@ export default function App() {
     () => Object.fromEntries(drawings.map((drawing) => [drawing.id, drawing.url])),
     [drawings],
   );
-  const screenMedia = onWall ? { url: onWall.url, kind: onWall.kind } : null;
+  const screenMedia = onWall ? { url: onWall.url, kind: onWall.kind, painted: isPaintedBackdrop(onWall.id) } : null;
   // A stage's backdrops on its other sides, with their pictures from the library.
   const sideMediaOf = (shown: Scene): SideMedia[] =>
     Object.entries(shown.sideBackdrops ?? {}).map(([side, wall]) => {
       const hung = shownBackdrops.find((backdrop) => backdrop.id === wall?.backdropId);
-      return { side: side as WallSide, url: hung?.url, kind: hung?.kind ?? 'image', fit: wall?.fit ?? 'whole' };
+      return {
+        side: side as WallSide,
+        url: hung?.url,
+        kind: hung?.kind ?? 'image',
+        fit: wall?.fit ?? 'whole',
+        painted: isPaintedBackdrop(wall?.backdropId),
+      };
     });
   // The wall the Backdrop section is choosing for; the back of a stage with a back wall is its
   // projector's.

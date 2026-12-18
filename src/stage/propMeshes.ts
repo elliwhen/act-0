@@ -19,8 +19,20 @@ import { isWonderlandKind, type WonderlandKind, wonderlandPiece } from './wonder
 type Materials = ReturnType<typeof makeMaterials>;
 
 function makeMaterials() {
+  // Varnished wood: the grain under a thin clear coat that catches highlights, as finished
+  // furniture does.
   const wood = (texture: THREE.Texture, roughness: number) =>
-    new THREE.MeshStandardMaterial({ map: texture, bumpMap: texture, bumpScale: 0.4, roughness });
+    new THREE.MeshPhysicalMaterial({
+      map: texture,
+      bumpMap: texture,
+      bumpScale: 0.4,
+      roughness,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.35,
+    });
+  // Metal whose shine is broken by fine scratches.
+  const scratched = (color: string, metalness: number, roughness: number) =>
+    new THREE.MeshStandardMaterial({ color, metalness, roughness, roughnessMap: textures.scratches() });
   // Fabric: a woven texture whose threads catch the light (the normal map), and a soft sheen
   // at glancing angles, which is what makes cloth read as cloth rather than plastic.
   const cloth = (color: string, sheenColor: string, map: THREE.Texture, normals: THREE.Texture, repeat: number) =>
@@ -40,10 +52,31 @@ function makeMaterials() {
     upholstery: cloth('#9c8e80', '#d9cfc4', textures.fabric(), textures.fabricNormal(), 3),
     bedding: cloth('#f2eee8', '#ffffff', textures.fabric(), textures.fabricNormal(), 4),
     blanket: cloth('#7f98ad', '#c9dbe8', textures.quilt(), textures.quiltNormal(), 2),
-    muslin: new THREE.MeshStandardMaterial({ map: textures.muslin(), roughness: 0.95 }),
+    // Painted canvas on a flat: the muslin's color, with a weave the light picks out.
+    muslin: new THREE.MeshStandardMaterial({
+      map: textures.muslin(),
+      normalMap: tiled(textures.fabricNormal(), 6, 6),
+      normalScale: new THREE.Vector2(0.5, 0.5),
+      roughness: 0.95,
+    }),
+    // A stage deck after a run: black paint with board seams, scuffs, and chips.
+    deck: new THREE.MeshStandardMaterial({
+      map: textures.deck(),
+      normalMap: textures.deckNormal(),
+      normalScale: new THREE.Vector2(0.6, 0.6),
+      roughness: 0.78,
+    }),
+    // A crate's rough pine planks, nailed together.
+    crate: new THREE.MeshStandardMaterial({
+      map: textures.crate(),
+      normalMap: textures.crateNormal(),
+      normalScale: new THREE.Vector2(1, 1),
+      roughness: 0.85,
+    }),
+    bracketMetal: scratched('#3c3d40', 0.75, 0.5),
     stageBlack: new THREE.MeshStandardMaterial({ color: '#2b2928', roughness: 0.82 }),
-    metal: new THREE.MeshStandardMaterial({ color: '#a8a6a2', metalness: 0.85, roughness: 0.32 }),
-    brass: new THREE.MeshStandardMaterial({ color: '#b8955a', metalness: 0.9, roughness: 0.3 }),
+    metal: scratched('#a8a6a2', 0.85, 0.32),
+    brass: scratched('#b8955a', 0.9, 0.3),
     // Leather shoes; people's skin, hair, and clothes vary per person (below).
     shoes: new THREE.MeshStandardMaterial({ color: '#2a2420', roughness: 0.45 }),
     lampShade: new THREE.MeshStandardMaterial({
@@ -54,9 +87,16 @@ function makeMaterials() {
       side: THREE.DoubleSide,
     }),
   };
-  // Shared by every prop, so they're kept when props are rebuilt.
-  for (const material of Object.values(all)) {
+  // Shared by every prop, so they're kept when props are rebuilt; named for what they are.
+  const names: Partial<Record<keyof typeof all, string>> = {
+    muslin: 'canvas',
+    deck: 'worn deck',
+    crate: 'crate wood',
+    bracketMetal: 'bracket metal',
+  };
+  for (const [key, material] of Object.entries(all) as [keyof typeof all, THREE.Material][]) {
     material.userData.shared = true;
+    material.name = names[key] ?? key;
   }
   return all;
 }
@@ -76,8 +116,22 @@ function placed(mesh: THREE.Mesh, x: number, y: number, z: number): THREE.Mesh {
 }
 
 // A box centered at (x, y, z).
-function box(width: number, height: number, depth: number, material: THREE.Material, x: number, y: number, z: number) {
+function box(
+  width: number,
+  height: number,
+  depth: number,
+  material: THREE.Material | THREE.Material[],
+  x: number,
+  y: number,
+  z: number,
+) {
   return placed(new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material), x, y, z);
+}
+
+// A box's faces for a stage piece: the worn deck on top, black paint on the other five (in
+// BoxGeometry's order: +x, -x, +y, -y, +z, -z).
+function deckFaces(m: Materials): THREE.Material[] {
+  return [m.stageBlack, m.stageBlack, m.deck, m.stageBlack, m.stageBlack, m.stageBlack];
 }
 
 // A box with softly rounded edges and corners, like a cushion or a sanded board.
@@ -1032,7 +1086,8 @@ const builders: Record<Exclude<PropKind, 'person' | 'cutout' | 'booth' | 'camera
     ];
   },
 
-  platform: (width, depth, m) => [soft(width, 0.4, depth, 0.01, m.stageBlack, 0, 0.2, 0)],
+  // A platform's top is worn deck; its sides are plain black paint.
+  platform: (width, depth, m) => [box(width, 0.4, depth, deckFaces(m), 0, 0.2, 0)],
 
   stairs: (width, depth, m) => {
     // Steps rise toward upstage, so actors climb away from the audience.
@@ -1041,7 +1096,7 @@ const builders: Record<Exclude<PropKind, 'person' | 'cutout' | 'booth' | 'camera
     const run = depth / steps;
     return Array.from({ length: steps }, (_, step) => {
       const height = rise * (step + 1);
-      return soft(width, height, run, 0.008, m.stageBlack, 0, height / 2, depth / 2 - run * (step + 0.5));
+      return box(width, height, run, deckFaces(m), 0, height / 2, depth / 2 - run * (step + 0.5));
     });
   },
 
@@ -1080,9 +1135,21 @@ const builders: Record<Exclude<PropKind, 'person' | 'cutout' | 'booth' | 'camera
 
   // Built at the usual box's height and stretched to its own, like the other pieces here (its
   // height once followed its width, so a wide box came out far too tall).
+  // A wooden crate of nailed planks, with metal brackets folded over its four upright corners.
   box: (width, depth, m) => {
     const height = PROP_INFO.box.size.height;
-    return [soft(width, height, depth, 0.015, m.wood, 0, height / 2, 0)];
+    const parts: THREE.Object3D[] = [box(width, height, depth, m.crate, 0, height / 2, 0)];
+    const leg = Math.min(0.06, width / 4, depth / 4);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        // Each bracket is two thin plates, one on each face that meets at the corner.
+        parts.push(
+          box(leg, height * 0.98, 0.006, m.bracketMetal, sx * (width / 2 - leg / 2), height / 2, sz * (depth / 2 + 0.003)),
+          box(0.006, height * 0.98, leg, m.bracketMetal, sx * (width / 2 + 0.003), height / 2, sz * (depth / 2 - leg / 2)),
+        );
+      }
+    }
+    return parts;
   },
 
   lamp: (width, _depth, m) => {
@@ -1302,10 +1369,27 @@ export function buildPropMesh(
   // A booth's color is its cloth and banner's, and a person's clothes come from their look.
   if (prop.color && kind !== 'booth' && kind !== 'person' && !isWonderlandKind(kind)) {
     const { color } = prop;
-    const paint = look(`paint ${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+    // The paint follows each part's surface: wood grain, canvas weave, and deck seams still show.
+    const paintOver = (under: THREE.Material) => {
+      // Hardware isn't painted: a crate's metal brackets stay metal.
+      if (under.name === 'bracket metal') {
+        return under;
+      }
+      const surface = under as THREE.MeshStandardMaterial;
+      return look(`paint ${color} ${under.uuid}`, () =>
+        new THREE.MeshStandardMaterial({
+          color,
+          roughness: 0.8,
+          normalMap: surface.normalMap ?? null,
+          normalScale: surface.normalScale?.clone(),
+          bumpMap: surface.bumpMap ?? null,
+          bumpScale: surface.bumpScale ?? 1,
+        }),
+      );
+    };
     group.traverse((part) => {
       if (part instanceof THREE.Mesh) {
-        part.material = paint;
+        part.material = Array.isArray(part.material) ? part.material.map(paintOver) : paintOver(part.material);
       }
     });
   }

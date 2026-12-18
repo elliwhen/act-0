@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { areaAbbreviation, areaPosition, type StageArea } from './directions';
 import { LABEL_FONT } from './labelFont';
 import { lightLabel } from './lightLabel';
+import { textures, tiled } from './textures';
 import { buildRoom } from './room';
 import { arenaBank, blackBoxRisers, endOnHouse } from './seating';
 import type { StageDims } from './scene';
@@ -21,7 +22,30 @@ function surface(color: string, roughness = 0.9) {
   return new THREE.MeshStandardMaterial({ color, roughness });
 }
 
-function block(width: number, height: number, depth: number, material: THREE.Material, x: number, y: number, z: number) {
+// A worn, painted black stage deck on top of a block `width` by `depth`, its boards tiled at their
+// real size (about 2.4 m of deck per tile), with black paint on the block's sides.
+function deckFaces(width: number, depth: number): THREE.Material[] {
+  const top = new THREE.MeshStandardMaterial({
+    map: tiled(textures.deck(), width / 2.4, depth / 2.4),
+    normalMap: tiled(textures.deckNormal(), width / 2.4, depth / 2.4),
+    normalScale: new THREE.Vector2(0.6, 0.6),
+    // Painted deck has a soft sheen: bright things (an LED wall, a special) blur across it.
+    roughness: 0.6,
+  });
+  top.name = 'worn deck';
+  const side = surface(STAGE_BLACK, 0.85);
+  return [side, side, top, side, side, side];
+}
+
+function block(
+  width: number,
+  height: number,
+  depth: number,
+  material: THREE.Material | THREE.Material[],
+  x: number,
+  y: number,
+  z: number,
+) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
   mesh.position.set(x, y, z);
   mesh.receiveShadow = true;
@@ -92,7 +116,7 @@ export function buildStage(stageType: StageType, dims: StageDims): { stage: THRE
 
   if (stageType === 'endOn') {
     const houseFloor = block(houseSize, 0.02, houseSize, surface('#e7e3dd'), 0, -0.01, 4);
-    const deck = block(width + 2, floorHeight, depth + 1.5, surface(STAGE_BLACK, 0.85), 0, floorHeight / 2, -0.75);
+    const deck = block(width + 2, floorHeight, depth + 1.5, deckFaces(width + 2, depth + 1.5), 0, floorHeight / 2, -0.75);
     const wall = backWall('endOn', dims)!;
     const backWallMesh = block(wall.width, WALL_HEIGHT, WALL_THICKNESS, surface('#d9dde2'), 0, WALL_HEIGHT / 2, wall.z);
     const leftWing = block(0.15, 4.5, 1.4, surface('#2c2a29'), width / 2 + 0.8, floorHeight + 2.25, -depth / 4);
@@ -106,7 +130,7 @@ export function buildStage(stageType: StageType, dims: StageDims): { stage: THRE
     stage.add(buildRoom(dims, stageType === 'home' ? 'home' : 'hall'));
   } else if (stageType === 'arena') {
     const houseFloor = block(houseSize, 0.02, houseSize, surface('#e7e3dd'), 0, -0.01, 0);
-    const actingFloor = block(width, 0.02, depth, surface(STAGE_BLACK, 0.85), 0, 0.001, 0);
+    const actingFloor = block(width, 0.02, depth, deckFaces(width, depth), 0, 0.001, 0);
     stage.add(houseFloor, actingFloor);
     // One bank of seats on each side, all facing the middle.
     // Turned to face the middle from downstage (front), stage left, upstage (back), and stage right.
@@ -130,7 +154,7 @@ export function buildStage(stageType: StageType, dims: StageDims): { stage: THRE
     const { width: roomWidth, depth: roomDepth } = blackBoxRoom(dims);
     const wall = backWall('blackBox', dims)!;
     const black = surface('#1f1f21');
-    const floor = block(roomWidth, 0.02, roomDepth, surface(STAGE_BLACK, 0.85), 0, -0.01, 1.5);
+    const floor = block(roomWidth, 0.02, roomDepth, deckFaces(roomWidth, roomDepth), 0, -0.01, 1.5);
     const walls = [
       block(roomWidth, WALL_HEIGHT, WALL_THICKNESS, black, 0, WALL_HEIGHT / 2, wall.z),
       block(0.2, 6, roomDepth, black, -roomWidth / 2, 3, 1.5),

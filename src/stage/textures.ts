@@ -1,6 +1,7 @@
 // Surface textures painted in code on a canvas: wood grain, woven fabric, a quilted blanket,
-// and muslin. Drawing them means no image files to download, and a seeded random generator
-// makes them look the same every time. Each is made once and then reused.
+// muslin, a worn stage deck, crate planks, and metal scratches. Drawing them means no image files
+// to download, and a seeded random generator makes them look the same every time. Each is made
+// once and then reused.
 
 import * as THREE from 'three';
 
@@ -200,6 +201,143 @@ function drawMuslin(context: CanvasRenderingContext2D, random: () => number) {
   }
 }
 
+// A painted black stage deck after a run: board seams, slightly uneven paint from board to board,
+// pale scuffs where feet and set pieces dragged, and a few chips showing the wood beneath.
+function drawDeck(context: CanvasRenderingContext2D, random: () => number) {
+  const boards = 8;
+  const board = SIZE / boards;
+  for (let index = 0; index < boards; index++) {
+    const shade = 24 + Math.floor(random() * 9);
+    context.fillStyle = `rgb(${shade}, ${shade - 1}, ${shade - 2})`;
+    context.fillRect(0, index * board, SIZE, board);
+  }
+  context.lineCap = 'round';
+  for (let scuff = 0; scuff < 160; scuff++) {
+    const x = random() * SIZE;
+    const y = random() * SIZE;
+    const length = 8 + random() * 46;
+    const angle = (random() - 0.5) * 0.9;
+    context.strokeStyle = `rgba(150, 144, 136, ${0.05 + random() * 0.12})`;
+    context.lineWidth = 0.6 + random() * 1.8;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.quadraticCurveTo(x + length / 2, y + (random() - 0.5) * 6, x + Math.cos(angle) * length, y + Math.sin(angle) * length);
+    context.stroke();
+  }
+  for (let chip = 0; chip < 26; chip++) {
+    context.fillStyle = `rgba(120, 92, 64, ${0.25 + random() * 0.35})`;
+    context.beginPath();
+    context.ellipse(random() * SIZE, random() * SIZE, 1 + random() * 3, 0.8 + random() * 2, random() * Math.PI, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.fillStyle = 'rgba(0, 0, 0, 0.85)';
+  for (let index = 1; index <= boards; index++) {
+    context.fillRect(0, index * board - 1.5, SIZE, 2);
+  }
+}
+
+// Heights for the deck's normal map: flat boards, sunken seams, faint scuffs.
+function drawDeckHeights(context: CanvasRenderingContext2D, random: () => number) {
+  context.fillStyle = 'rgb(140, 140, 140)';
+  context.fillRect(0, 0, SIZE, SIZE);
+  for (let scuff = 0; scuff < 120; scuff++) {
+    context.strokeStyle = `rgba(110, 110, 110, ${0.2 + random() * 0.3})`;
+    context.lineWidth = 1;
+    const x = random() * SIZE;
+    const y = random() * SIZE;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + 10 + random() * 30, y + (random() - 0.5) * 6);
+    context.stroke();
+  }
+  context.fillStyle = 'rgb(40, 40, 40)';
+  const board = SIZE / 8;
+  for (let index = 1; index <= 8; index++) {
+    context.fillRect(0, index * board - 2, SIZE, 3);
+  }
+}
+
+// A shipping crate's side: four rough pine planks with grain, dark gaps between them, and nail
+// heads near each end.
+const CRATE_PLANKS = 4;
+function drawCrate(context: CanvasRenderingContext2D, random: () => number) {
+  const plank = SIZE / CRATE_PLANKS;
+  for (let index = 0; index < CRATE_PLANKS; index++) {
+    const tone = random() * 18;
+    context.fillStyle = `rgb(${172 - tone}, ${132 - tone}, ${88 - tone})`;
+    context.fillRect(0, index * plank, SIZE, plank);
+    for (let line = 0; line < 26; line++) {
+      const y = index * plank + 6 + random() * (plank - 12);
+      context.strokeStyle = `rgba(96, 62, 34, ${0.15 + random() * 0.3})`;
+      context.lineWidth = 0.6 + random() * 1.4;
+      context.beginPath();
+      context.moveTo(0, y);
+      for (let x = 0; x <= SIZE; x += 32) {
+        context.lineTo(x, y + Math.sin(x * 0.02 + line) * (1 + random() * 2));
+      }
+      context.stroke();
+    }
+    for (const x of [26, SIZE - 26]) {
+      for (const dy of [0.3, 0.7]) {
+        context.fillStyle = '#3b3a38';
+        context.beginPath();
+        context.arc(x, index * plank + plank * dy, 4.5, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = 'rgba(220, 220, 215, 0.6)';
+        context.beginPath();
+        context.arc(x - 1.2, index * plank + plank * dy - 1.2, 1.4, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+  }
+  context.fillStyle = '#24170d';
+  for (let index = 1; index < CRATE_PLANKS; index++) {
+    context.fillRect(0, index * plank - 4, SIZE, 7);
+  }
+}
+
+// Heights for the crate's normal map: raised planks, deep gaps, round nail heads.
+function drawCrateHeights(context: CanvasRenderingContext2D) {
+  const plank = SIZE / CRATE_PLANKS;
+  context.fillStyle = 'rgb(190, 190, 190)';
+  context.fillRect(0, 0, SIZE, SIZE);
+  context.fillStyle = 'rgb(30, 30, 30)';
+  for (let index = 1; index < CRATE_PLANKS; index++) {
+    context.fillRect(0, index * plank - 5, SIZE, 9);
+  }
+  context.fillStyle = 'rgb(250, 250, 250)';
+  for (let index = 0; index < CRATE_PLANKS; index++) {
+    for (const x of [26, SIZE - 26]) {
+      for (const dy of [0.3, 0.7]) {
+        context.beginPath();
+        context.arc(x, index * plank + plank * dy, 4.5, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+  }
+}
+
+// How rough each spot of a metal surface is: mostly smooth, crossed by fine scratches that are
+// rougher, so they show only where the shine moves across them.
+function drawScratches(context: CanvasRenderingContext2D, random: () => number) {
+  context.fillStyle = 'rgb(255, 255, 255)';
+  context.fillRect(0, 0, SIZE, SIZE);
+  context.lineCap = 'round';
+  for (let scratch = 0; scratch < 420; scratch++) {
+    const x = random() * SIZE;
+    const y = random() * SIZE;
+    const length = 6 + random() * 60;
+    const angle = random() * Math.PI;
+    const shade = 150 + Math.floor(random() * 105);
+    context.strokeStyle = `rgba(${shade}, ${shade}, ${shade}, 0.5)`;
+    context.lineWidth = 0.5 + random() * 0.8;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length);
+    context.stroke();
+  }
+}
+
 // Made on first use, then shared.
 const cache = new Map<string, THREE.CanvasTexture>();
 function cached(key: string, make: () => THREE.CanvasTexture): THREE.CanvasTexture {
@@ -230,6 +368,12 @@ export const textures = {
       ),
     ),
   muslin: () => cached('muslin', () => canvasTexture(drawMuslin, 4)),
+  deck: () => cached('deck', () => canvasTexture(drawDeck, 6)),
+  deckNormal: () => cached('deckNormal', () => normalMapFrom(drawCanvas(drawDeckHeights, 6), 4)),
+  crate: () => cached('crate', () => canvasTexture(drawCrate, 7)),
+  crateNormal: () => cached('crateNormal', () => normalMapFrom(drawCanvas(drawCrateHeights, 7), 8)),
+  // A roughness map is data, not color, so it isn't converted from sRGB.
+  scratches: () => cached('scratches', () => toTexture(drawCanvas(drawScratches, 8), false)),
 };
 
 // A copy of a shared texture repeated `x` by `y` times. Copies share the drawn image, so

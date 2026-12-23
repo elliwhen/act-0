@@ -5,6 +5,16 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildAreaGuide, buildStage } from './buildStage';
 import { ledWall } from './ledWall';
+import {
+  type CameraPose,
+  clearPose,
+  type ControlsZone,
+  focusPose,
+  framingPoints,
+  freeSide,
+  poseBetween,
+  type ScreenSide,
+} from './focusCamera';
 import type { DepthMap } from './depthMessages';
 import { type FloorFinding, planeAt } from './findFloor';
 import type { PhotoBox } from './findStairs';
@@ -128,7 +138,6 @@ function pieceNearness(outline: { u: number; v: number }[], depth: DepthMap) {
   return (u: number, v: number) => sampleDepth(depth, u + (middleU - u) * 0.15, v + (middleV - v) * 0.15);
 }
 
-// The light studio around the built stage, and the dark around a stage photo.
 // The workspace around the stage: near-black, so the lit set is what you look at.
 const STUDIO_BACKGROUND = '#0a0a0a';
 const PHOTO_SURROUNDINGS = '#141414';
@@ -215,6 +224,13 @@ interface Flight {
 
 interface StageViewProps {
   scene: Scene;
+  // Every editing control is put away: the camera glides in until the set fills the window, and
+  // name tags fade.
+  focused: boolean;
+  // Where the floating controls are, when showing: the camera slides the set just clear of them.
+  controlsZone: ControlsZone | null;
+  // Asks which side of the window has more room beside the set (null: it's about centered).
+  freeSideRef?: RefObject<(() => ScreenSide | null) | null>;
   screenMedia: ScreenMedia | null;
   sideMedia: SideMedia[];
   // Each drawing's picture, by id, for the cutouts that show one.
@@ -327,6 +343,9 @@ export function StageView({
   onShots,
   onMoveSet,
   pictureRef,
+  focused,
+  controlsZone,
+  freeSideRef,
 }: StageViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const threeRef = useRef<Three | null>(null);
@@ -343,6 +362,9 @@ export function StageView({
   // Whose eyes the camera sees through, and how their head is turned (dragging turns it).
   const viewFromRef = useRef(viewFrom);
   const showNamesRef = useRef(showNames);
+  // The focused view: whether it's on, the glide under way, and how visible the name tags are (1
+  // shown, 0 faded out).
+  const focusRef = useRef<FocusState>({ focused: false, glide: null, labels: 1, lastFrame: 0 });
   const lookRef = useRef<Look>(STRAIGHT_AHEAD);
   const flightRef = useRef<Flight>({ keys: new Set(), pose: null, sentScene: null, lastFrame: 0, zoomTimer: undefined });
   // Videos playing on side backdrops.
@@ -538,6 +560,7 @@ export function StageView({
     };
 
     const handleDown = (event: PointerEvent) => {
+      focusRef.current.glide = null;
       if (event.button !== 0) {
         press = null;
         return;
@@ -871,6 +894,7 @@ export function StageView({
 
     // Scrolling or pinching while looking through a camera zooms its lens, saved a moment after.
     const handleWheel = (event: WheelEvent) => {
+      focusRef.current.glide = null;
       const zooming = viewedCamera();
       if (!zooming) {
         return;
@@ -914,9 +938,22 @@ export function StageView({
       if (startedAt !== null && spinning) {
         spin(spinning, (Date.now() - startedAt) / 1000);
       }
-      if (!seeThroughEyes()) {
+      const now = performance.now();
+      const focus = focusRef.current;
+      const glide = focus.glide;
+      if (glide && !seeThroughEyes()) {
+        const progress = glide.duration === 0 ? 1 : (now - glide.startedAt) / glide.duration;
+        const pose = poseBetween(glide.start, glide.end, progress);
+        camera.position.copy(pose.position);
+        controls.target.copy(pose.target);
+        camera.lookAt(pose.target);
+        if (progress >= 1) {
+          focus.glide = null;
+        }
+      } else if (!seeThroughEyes()) {
         controls.update();
       }
+      fadeNameTags(props, focus, now);
       renderer.render(world, camera);
     });
 
@@ -1047,10 +1084,59 @@ export function StageView({
     flightRef.current.keys.clear();
     flightRef.current.pose = null;
     three.controls.enabled = viewFrom === null;
+    focusRef.current.glide = null;
     if (viewFrom === null && wasViewing) {
       resetCamera(three.camera, three.controls, stageDims({ stageType, stageWidth, stageDepth }));
     }
   }, [viewFrom, viewAsked, stageType, stageWidth, stageDepth]);
+
+  useEffect(() => {
+    if (!freeSideRef) {
+      return;
+    }
+    const dims = stageDims({ stageType, stageWidth, stageDepth });
+    freeSideRef.current = () => freeSide(threeRef.current!.camera, setPoints(threeRef.current!, dims));
+    return () => {
+      freeSideRef.current = null;
+    };
+  });
+
+  // Into the focused view, or, with controls showing, just clear of them: a glide from wherever
+  // the camera is now, so a quick second click turns it around smoothly instead of jumping. The
+  // angle you look from never changes.
+  const zoneSide = controlsZone?.side;
+  const zoneShare = controlsZone?.share;
+  // Glide only when the focus or the controls' place changes; the view the page opens with is
+  // left alone (the set isn't built yet to measure).
+  const framing = `${focused} ${zoneSide} ${zoneShare}`;
+  const lastFraming = useRef(framing);
+  useEffect(() => {
+    const three = threeRef.current!;
+    const focus = focusRef.current;
+    focus.focused = focused;
+    if (framing === lastFraming.current) {
+      return;
+    }
+    lastFraming.current = framing;
+    if (!focused && (zoneSide === undefined || zoneShare === undefined)) {
+      return;
+    }
+    // Let go of any leftover orbit drift, so it doesn't pull against the glide.
+    three.controls.enableDamping = false;
+    three.controls.update();
+    three.controls.enableDamping = true;
+    const current: CameraPose = { position: three.camera.position.clone(), target: three.controls.target.clone() };
+    const points = setPoints(three, stageDims({ stageType, stageWidth, stageDepth }));
+    const end = focused
+      ? focusPose(three.camera, current, points)
+      : clearPose(three.camera, current, points, { side: zoneSide!, share: zoneShare! });
+    if (end.position.distanceTo(current.position) < 1e-3 && end.target.distanceTo(current.target) < 1e-3) {
+      focus.glide = null;
+      return;
+    }
+    const duration = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : GLIDE_MS;
+    focus.glide = { start: current, end, startedAt: performance.now(), duration };
+  }, [framing, focused, zoneSide, zoneShare, stageType, stageWidth, stageDepth]);
 
   // The Reset view button: act only when its count changes, not when the stage changes (the
   // effect above already resets the camera then).
@@ -1059,6 +1145,7 @@ export function StageView({
     if (resetViewSignal !== handledResets.current) {
       handledResets.current = resetViewSignal;
       const three = threeRef.current!;
+      focusRef.current.glide = null;
       resetCamera(three.camera, three.controls, stageDims({ stageType, stageWidth, stageDepth }));
     }
   }, [resetViewSignal, stageType, stageWidth, stageDepth]);
@@ -1570,6 +1657,46 @@ function lit(three: Three, scene: Scene) {
     if (object instanceof THREE.RectAreaLight && object.name !== 'led glow') {
       object.color.copy(look.windowColor);
       object.intensity = look.windowIntensity;
+    }
+  });
+}
+
+// The set's corners, for framing it: its pieces, backdrops, turntable, and stage floor.
+function setPoints(three: Three, dims: StageDims): THREE.Vector3[] {
+  const floor = new THREE.Box3(
+    new THREE.Vector3(-dims.width / 2, 0, -dims.depth / 2),
+    new THREE.Vector3(dims.width / 2, dims.floorHeight, dims.depth / 2),
+  );
+  return framingPoints([three.props, three.screen, three.sideScreens, three.turntable], floor);
+}
+
+// How long the camera takes to glide into or out of the focused view (milliseconds).
+const GLIDE_MS = 850;
+// How long name tags take to fade out or back in (milliseconds).
+const LABEL_FADE_MS = 360;
+
+interface FocusState {
+  focused: boolean;
+  glide: { start: CameraPose; end: CameraPose; startedAt: number; duration: number } | null;
+  labels: number;
+  lastFrame: number;
+}
+
+// Fades the name tags toward hidden in the focused view and back otherwise, a step each frame.
+// Only their look changes: whether they're shown at all, and everything else, stays as it is.
+function fadeNameTags(root: THREE.Object3D, focus: FocusState, now: number) {
+  const step = focus.lastFrame === 0 ? 1 : (now - focus.lastFrame) / LABEL_FADE_MS;
+  focus.lastFrame = now;
+  const wanted = focus.focused ? 0 : 1;
+  const before = focus.labels;
+  focus.labels = wanted > before ? Math.min(wanted, before + step) : Math.max(wanted, before - step);
+  // Tags made while faded (a prop rebuilt) start at full strength, so keep applying until shown.
+  if (focus.labels === 1 && before === 1) {
+    return;
+  }
+  root.traverse((object) => {
+    if (object.userData.isNameTag && object instanceof THREE.Sprite) {
+      object.material.opacity = focus.labels;
     }
   });
 }

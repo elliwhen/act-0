@@ -25,7 +25,8 @@ import { StageHelp } from './components/StageHelp';
 import { TurntablePanel } from './components/TurntablePanel';
 import TopNav from './components/TopNav';
 import { ExpandIcon, FrameIcon, HelpIcon } from './components/icons';
-import { usePresence } from './hooks/usePresence';
+import { useChoreography } from './hooks/useChoreography';
+import { CHOREOGRAPHY_LEAVE_MS, usePresence } from './hooks/usePresence';
 import { applyCommand, type CommandResult, facingDegrees, lockedMessage, setLabel } from './stage/actions';
 import { type Command, parseCommand } from './stage/commands';
 import { formatFootprint, isPaintable } from './stage/props';
@@ -93,6 +94,7 @@ import { FLY_KEYS } from './stage/personView';
 import { pasted } from './stage/clipboard';
 import { isPaintedBackdrop, PAINTED_BACKDROPS, paintedBackdropUrl } from './stage/paintedBackdrops';
 import { paragraphCommands, paragraphPrompt, readCommandsAnswer } from './stage/paragraph';
+import type { ScreenSide } from './stage/focusCamera';
 import { type StageComponent, stageComponents } from './stage/stageComponents';
 import { loadWorkspaceMode, saveWorkspaceMode, type WorkspaceMode } from './stage/workspaceMode';
 import { changed, redone, type History as SceneHistory, startHistory, undone } from './stage/history';
@@ -163,6 +165,12 @@ function migratedStoryWork(setKey: string): Record<string, SetStoryboards> {
   return {};
 }
 
+// Where each mode's controls float when the stage is about centered, and how wide a strip of the
+// window they take (pixels), so the camera can keep the set clear of them. Build's is its On stage
+// list; Add sits low, under the set.
+const USUAL_SIDE: Record<WorkspaceMode, ScreenSide> = { build: 'left', stage: 'right', storyboard: 'left' };
+const CONTROLS_WIDTH: Record<WorkspaceMode, number> = { build: 320, stage: 340, storyboard: 360 };
+
 // How the stage's big components are named in Build mode.
 // The stage's components, plus the two ways to add things other than typing: a stage photo, and a
 // painted cutout. Each opens its tools in Build mode.
@@ -208,6 +216,28 @@ function nextScene(history: SceneHistory, change: SceneChange): SceneHistory {
   return changed(history, stamped(history.scene, next), Date.now());
 }
 
+// A floating group whose rows come in one after another when it appears, and leave the same way.
+// A named one is a landmark (a region), so a screen reader can jump to it.
+function Choreographed({
+  className,
+  label,
+  role,
+  children,
+}: {
+  className: string;
+  label?: string;
+  role?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useChoreography(ref);
+  return (
+    <div ref={ref} className={`choreo ${className}`} aria-label={label} role={role ?? (label ? 'region' : undefined)}>
+      {children}
+    </div>
+  );
+}
+
 export default function App() {
   // Every change to the set goes through `stamped`, which keeps when it was started and last edited.
   const [history, setScene] = useReducer(nextScene, undefined, () => startHistory(stamped(undefined, loadScene())));
@@ -218,15 +248,25 @@ export default function App() {
     setMode(next);
     saveWorkspaceMode(next);
   };
-  // A mode's name toggles its controls: click it again to put them away and see just the stage
-  // (nothing else changes: camera, set and selection stay as they are); click another to swap.
-  const toggleMode = (next: WorkspaceMode) => {
-    if (next === mode) {
-      setControlsHidden(!controlsHidden);
-      return;
-    }
+  // Which side each mode's controls float on: set as the mode opens, to whichever side of the
+  // window has more room beside the stage, so they don't cover it. Each mode keeps its own, so
+  // one leaving never jumps across while the next comes in.
+  const [controlsSides, setControlsSides] = useState<Record<WorkspaceMode, ScreenSide>>(USUAL_SIDE);
+  const freeSideRef = useRef<(() => ScreenSide | null) | null>(null);
+  const openControls = (next: WorkspaceMode) => {
+    const side = freeSideRef.current?.() ?? USUAL_SIDE[next];
+    setControlsSides((sides) => ({ ...sides, [next]: side }));
     changeMode(next);
     setControlsHidden(false);
+  };
+  // A mode's name toggles its controls: click it again to put them away and see just the stage
+  // (the set and selection stay as they are); click another to swap.
+  const toggleMode = (next: WorkspaceMode) => {
+    if (next === mode && !controlsHidden) {
+      setControlsHidden(true);
+      return;
+    }
+    openControls(next);
   };
   // N tucks the floating controls away so only the stage and the top row show.
   const [controlsHidden, setControlsHidden] = useState(false);
@@ -1350,7 +1390,11 @@ export default function App() {
       }
       // N tucks the floating controls away or brings them back, as it does Blender's sidebar.
       if (letter === 'n' && !command && !event.altKey && !event.shiftKey) {
-        setControlsHidden(!controlsHidden);
+        if (controlsHidden) {
+          openControls(mode);
+        } else {
+          setControlsHidden(true);
+        }
         return;
       }
       // Blender's Alt-H (Option-H on a Mac) shows everything hidden, with or without a selection.
@@ -1715,14 +1759,17 @@ export default function App() {
       </p>
     </div>
   );
+  // With every editing control put away, the stage takes the spotlight: the camera glides in.
+  // (Not while looking through someone's eyes, at a story scene, or at the stage photo.)
+  const stageFocused = controlsHidden && !cleanView && viewer === undefined && shotScene === null && !showingPhoto;
   // Each mode's controls, the help sheet, and the storyboard strip animate in and out.
   const shown = !controlsHidden && !cleanView;
-  const buildShown = usePresence(shown && mode === 'build');
-  const stageShown = usePresence(shown && mode === 'stage');
-  const storyShown = usePresence(shown && mode === 'storyboard');
+  const buildShown = usePresence(shown && mode === 'build', CHOREOGRAPHY_LEAVE_MS);
+  const stageShown = usePresence(shown && mode === 'stage', CHOREOGRAPHY_LEAVE_MS);
+  const storyShown = usePresence(shown && mode === 'storyboard', CHOREOGRAPHY_LEAVE_MS);
   const stripShown = usePresence(storyboardOpen && !cleanView);
   const selectionShown = usePresence(shown && selectedProps.length > 0);
-  const helpShown = usePresence(helpOpen && !cleanView);
+  const helpShown = usePresence(helpOpen && !cleanView, CHOREOGRAPHY_LEAVE_MS);
   const leaving = (presence: { leaving: boolean }) => (presence.leaving ? ' is-leaving' : '');
 
   return (
@@ -1730,6 +1777,13 @@ export default function App() {
       <main className={`viewport${storyboardOpen ? ' has-storyboard' : ''}`}>
         <StageView
           pictureRef={pictureRef}
+          focused={stageFocused}
+          controlsZone={
+            shown && viewer === undefined && shotScene === null && !showingPhoto
+              ? { side: controlsSides[mode], share: CONTROLS_WIDTH[mode] / window.innerWidth }
+              : null
+          }
+          freeSideRef={freeSideRef}
           scene={shotScene?.scene ?? scene}
           screenMedia={screenMedia}
           sideMedia={sideMediaOf(shotScene?.scene ?? scene)}
@@ -1805,15 +1859,18 @@ export default function App() {
         {!cleanView && (
           <>
             {buildShown.mounted && (
-              <div className={`build-groups${leaving(buildShown)}`}>
+              <Choreographed className={`build-groups on-${controlsSides.build}${leaving(buildShown)}`}>
                 {onStageGroup}
                 {addGroup}
-              </div>
+              </Choreographed>
             )}
             {storyShown.mounted && (
-              <aside className={`float-group story-group${leaving(storyShown)}`} aria-label="Storyboard">
+              <Choreographed
+                className={`float-group story-group on-${controlsSides.storyboard}${leaving(storyShown)}`}
+                label="Storyboard"
+              >
                 <div className="float-group-scroll">{columnParts.story}</div>
-              </aside>
+              </Choreographed>
             )}
             <TopNav
               canUndo={history.past.length > 0}
@@ -1827,9 +1884,9 @@ export default function App() {
               accountMenu={accountMenu}
             />
             {stageShown.mounted && (
-              <aside className={`float-group stage-group${leaving(stageShown)}`} aria-label="Stage">
+              <Choreographed className={`float-group stage-group on-${controlsSides.stage}${leaving(stageShown)}`} label="Stage">
                 <div className="float-group-scroll">{columnParts.stage}</div>
-              </aside>
+              </Choreographed>
             )}
             {selectionShown.mounted && selectedProps.length > 0 && (
               <div className={`selection-tools${leaving(selectionShown)}`}>
@@ -1877,9 +1934,9 @@ export default function App() {
               </button>
             </div>
             {helpShown.mounted && (
-              <div className={`help-sheet${leaving(helpShown)}`} role="dialog" aria-label="Help">
+              <Choreographed className={`help-sheet${leaving(helpShown)}`} role="dialog" label="Help">
                 <StageHelp onRun={runCommand} />
-              </div>
+              </Choreographed>
             )}
           </>
         )}

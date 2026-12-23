@@ -3,7 +3,8 @@
 // and closes on a click anywhere else or Esc.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { usePresence } from '../hooks/usePresence';
+import { useChoreography } from '../hooks/useChoreography';
+import { CHOREOGRAPHY_LEAVE_MS, usePresence } from '../hooks/usePresence';
 import type { WorkspaceMode } from '../stage/workspaceMode';
 import { AccountIcon, FolderIcon, RedoIcon, UndoIcon } from './icons';
 
@@ -43,7 +44,7 @@ export default function TopNav({
   const navRef = useRef<HTMLElement>(null);
   // The menu last opened, kept while it animates out.
   const [lastMenu, setLastMenu] = useState<Menu>('sets');
-  const menuShown = usePresence(open !== null);
+  const menuShown = usePresence(open !== null, CHOREOGRAPHY_LEAVE_MS);
 
   useEffect(() => {
     if (!open) {
@@ -132,15 +133,21 @@ export default function TopNav({
         </button>
       </div>
       {menuShown.mounted && (
-        <div
-          key={lastMenu}
-          className={`nav-menu${menuShown.leaving ? ' is-leaving' : ''}`}
-          role="dialog"
-          aria-label={lastMenu === 'sets' ? 'Saved sets' : 'Account'}
-        >
+        <NavMenu key={lastMenu} leaving={menuShown.leaving} label={lastMenu === 'sets' ? 'Saved sets' : 'Account'}>
           {lastMenu === 'sets' ? setsMenu : accountMenu}
-        </div>
+        </NavMenu>
       )}
     </nav>
+  );
+}
+
+// A menu under the top row; its entries come in one after another.
+function NavMenu({ leaving, label, children }: { leaving: boolean; label: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useChoreography(ref);
+  return (
+    <div ref={ref} className={`nav-menu choreo${leaving ? ' is-leaving' : ''}`} role="dialog" aria-label={label}>
+      {children}
+    </div>
   );
 }

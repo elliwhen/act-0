@@ -22,6 +22,13 @@
   --quick: 160ms;
   --settle: 320ms;
   --scene: 480ms;
+  /* Rows coming in one after another: each slides in from the left a beat after the last, and
+     leaves a little faster than it came. The camera's glide (850 ms) runs alongside. */
+  --row-in: 280ms;
+  --row-out: 180ms;
+  --row-gap: 38ms;
+  --row-gap-out: 14ms;
+  --choreo-start: 80ms;
 
   font-family: var(--font);
   font-size: 14px;
@@ -275,6 +282,32 @@ select option {
   left: 40px;
   width: 300px;
   bottom: 300px;
+}
+
+/* Each mode's controls float on the side of the window with more room beside the stage, so they
+   never cover it: these mirror a group to the other side from its usual one. */
+.build-groups.on-right .on-stage-group {
+  top: 84px;
+  left: auto;
+  right: 40px;
+  max-height: calc(52vh - 84px);
+}
+
+.build-groups.on-right .add-group {
+  left: auto;
+  right: 92px;
+}
+
+.story-group.on-right {
+  top: 84px;
+  left: auto;
+  right: 40px;
+}
+
+.stage-group.on-left {
+  top: 30px;
+  right: auto;
+  left: 40px;
 }
 
 /* The backdrop, turntable and stage photo: a name under On stage or Add that opens its tools. */
@@ -1307,7 +1340,6 @@ select option {
   min-height: 30px;
   border: none;
   color: var(--text-muted);
-  animation: float-in var(--settle) var(--ease) both;
 }
 
 .prop-row:hover {
@@ -1967,6 +1999,11 @@ select option {
     animation: none !important;
     transition: none !important;
   }
+
+  /* With no fade to watch, leaving controls go at once (the camera jumps rather than glides). */
+  .is-leaving {
+    visibility: hidden;
+  }
 }
 
 /* The Story tab: a story in, a prompt out for Claude, its answer back in, and the scenes shot. */
@@ -2343,4 +2380,90 @@ select option {
 
 .help-example:hover {
   color: var(--text);
+}
+
+/* Choreography. A choreographed group doesn't move as one block: its rows come in one after
+   another (numbered by useChoreography, in --i), sliding a few pixels from the left as they
+   fade in, and leave the same way, quicker. The list here matches CHOREOGRAPHED. */
+.choreo,
+.choreo .float-group,
+.choreo.is-leaving {
+  animation: none !important;
+}
+
+.choreo :where(
+  .section-bar,
+  .selected-note,
+  .paint-field,
+  .facing-field,
+  .prop-row,
+  .component-row,
+  .command-box,
+  .stage-types > *,
+  .stage-size,
+  .toggle,
+  .story-panel > *,
+  .menu-title,
+  .menu-note,
+  .new-set-button,
+  .save-set,
+  .share-set,
+  .saved-empty,
+  .set-card,
+  .help-text,
+  .help-list li,
+  .area-map-row,
+  .area-map-audience,
+  .help-example
+) {
+  animation: row-in var(--row-in) var(--ease) both;
+  animation-delay: calc(var(--choreo-start) + var(--i, 0) * var(--row-gap));
+}
+
+.choreo.is-leaving :where(
+  .section-bar,
+  .selected-note,
+  .paint-field,
+  .facing-field,
+  .prop-row,
+  .component-row,
+  .command-box,
+  .stage-types > *,
+  .stage-size,
+  .toggle,
+  .story-panel > *,
+  .menu-title,
+  .menu-note,
+  .new-set-button,
+  .save-set,
+  .share-set,
+  .saved-empty,
+  .set-card,
+  .help-text,
+  .help-list li,
+  .area-map-row,
+  .area-map-audience,
+  .help-example
+) {
+  animation: row-out var(--row-out) cubic-bezier(0.4, 0, 0.9, 0.6) both;
+  animation-delay: calc(var(--i, 0) * var(--row-gap-out));
+}
+
+/* Rows slide in from the edge their group floats on. */
+.choreo.on-right {
+  --slide: 10px;
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--slide, -10px));
+  }
+}
+
+@keyframes row-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--slide, -10px) * 0.6));
+  }
 }

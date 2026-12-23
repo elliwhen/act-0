@@ -263,14 +263,6 @@ select option {
   animation-delay: 70ms;
 }
 
-.command-group {
-  left: 50%;
-  bottom: 50px;
-  width: 400px;
-  margin-left: -200px;
-  animation-delay: 140ms;
-}
-
 .stage-group {
   top: 84px;
   right: 40px;
@@ -351,20 +343,6 @@ select option {
   animation: float-in var(--scene) var(--ease) both;
 }
 
-.corner-text {
-  margin-right: 10px;
-  padding: 6px 0;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 12px;
-  letter-spacing: 0.04em;
-}
-
-.corner-text:hover {
-  color: var(--text);
-}
-
 /* Tools for what's selected, at the top in the middle. */
 .selection-tools {
   position: absolute;
@@ -372,20 +350,6 @@ select option {
   top: 24px;
   z-index: 2;
   transform: translateX(-50%);
-}
-
-.view-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 20px;
-  z-index: 1;
-  margin: 0;
-  transform: translateX(-50%);
-  color: var(--text-faint);
-  font-size: 12px;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  pointer-events: none;
 }
 
 @keyframes float-in {
@@ -654,11 +618,6 @@ select option {
 .storyboard-caption:focus {
   outline: 2px solid #f2c14e;
   outline-offset: 0;
-}
-
-/* With the strip open, the hint and banners sit above it. */
-.viewport.has-storyboard .view-hint {
-  display: none;
 }
 
 .viewport.has-storyboard .photo-banner {
@@ -1227,53 +1186,12 @@ select option {
 
 /* Command box */
 
-.command-log {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0 0 10px;
-  padding: 0;
-  list-style: none;
-}
-
-.command-log li {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  animation: fade-in 200ms ease-out;
-}
-
-.command-said {
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.command-reply {
-  font-size: 15px;
-}
-
-.command-reply.is-error {
-  color: var(--error);
-}
-
-.command-hint {
-  color: var(--text-muted);
-  font-size: 14px;
-}
-
-.command-form {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-}
-
 /* One line for a command, growing for a paragraph. */
 .command-input {
   flex: 1;
   min-width: 0;
   padding: 8px 0;
   border: none;
-  border-bottom: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
   color: var(--text);
@@ -1284,11 +1202,9 @@ select option {
 
 /* Asking Claude about the parts of a paragraph the app couldn't do. */
 .ask-claude {
-  margin-top: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--bar);
+  margin-top: 6px;
+  padding: 2px 0 2px 14px;
+  box-shadow: inset 1px 0 0 var(--line);
 }
 
 .ask-claude-intro {
@@ -1324,47 +1240,6 @@ select option {
   opacity: 0.85;
 }
 
-.examples {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-
-.example-chip {
-  padding: 2px 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text-faint);
-  font-size: 12px;
-}
-
-.example-chip:hover {
-  color: var(--text);
-}
-
-/* What stage words mean, under the commands */
-.stage-words {
-  margin-top: 14px;
-  font-size: 14px;
-}
-
-.stage-words summary {
-  cursor: pointer;
-  color: var(--accent-text);
-  font-weight: 600;
-}
-
-.stage-words ul {
-  margin: 6px 0 10px;
-  padding-left: 20px;
-}
-
-.stage-words li {
-  margin-bottom: 4px;
-}
-
 .area-map {
   display: grid;
   gap: 4px;
@@ -1380,23 +1255,31 @@ select option {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 6px 4px;
+  padding: 8px 4px;
   border: 1px solid var(--line);
-  border-radius: 3px;
   text-align: center;
+}
+
+.area-map-cell strong {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
 }
 
 .area-map-cell span {
-  color: var(--text-muted);
-  font-size: 12px;
+  color: var(--text-faint);
+  font-size: 10px;
 }
 
 .area-map-audience {
-  margin: 2px 0 0;
-  padding: 4px;
-  border-radius: 3px;
-  background: var(--bar);
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--accent);
+  color: var(--text-faint);
+  font-size: 10px;
+  letter-spacing: 0.18em;
   text-align: center;
+  text-transform: uppercase;
 }
 
 /* Props on stage */
@@ -1785,13 +1668,6 @@ select option {
   font-size: 14px;
 }
 
-.add-more {
-  margin: 10px 0 0;
-  color: var(--text-faint);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
 /* One button per kind of prop, as words in three columns. */
 .add-grid {
   display: grid;
@@ -2013,16 +1889,6 @@ select option {
   }
 }
 
-/* Middling windows: the command line moves off-center so it never meets Add. */
-@media (max-width: 1240px) {
-  .command-group {
-    left: auto;
-    right: 84px;
-    width: 360px;
-    margin-left: 0;
-  }
-}
-
 /* Narrow windows: the columns slim down and the top row tightens. */
 @media (max-width: 860px) {
   .on-stage-group,
@@ -2036,12 +1902,6 @@ select option {
     width: min(300px, 60vw);
   }
 
-  .command-group {
-    left: auto;
-    right: 20px;
-    width: min(340px, 48vw);
-    margin-left: 0;
-  }
 
   .top-nav {
     gap: 14px;
@@ -2073,7 +1933,7 @@ select option {
   .handle-mode,
   .nav-icon,
   .nav-mode,
-  .example-chip,
+  .help-example,
   .primary-button,
   .secondary-button,
   .chip-button,
@@ -2297,8 +2157,190 @@ select option {
 }
 
 /* The clean view: only the world shows, for watching or recording it. */
-.app.clean-view .view-hint,
 .app.clean-view .photo-banner,
 .app.clean-view .story-look-bar {
   display: none;
+}
+
+/* Anything floating leaves by fading (opacity only, so nothing inside it jumps). */
+.is-leaving {
+  animation: fade-out var(--settle) var(--ease) both !important;
+  pointer-events: none;
+}
+
+.is-leaving * {
+  pointer-events: none;
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The mode whose controls are put away stays a little brighter than the others. */
+.nav-mode.is-current:not(.is-active) {
+  color: var(--text-muted);
+}
+
+/* The one command line under Add to stage: a hairline, the words, a small arrow. */
+.command-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.command-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  transition: border-color var(--settle) var(--ease);
+}
+
+.command-form:focus-within {
+  border-bottom-color: var(--accent);
+}
+
+.command-input::placeholder {
+  color: var(--text-faint);
+}
+
+.command-input:focus-visible {
+  outline: none;
+}
+
+.command-submit {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.command-submit:hover:not(:disabled) {
+  color: var(--text);
+  transform: translateX(2px);
+}
+
+.command-submit:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+/* The app's answer, under the line for a few seconds, then gone. */
+.command-reply-line {
+  min-height: 18px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.command-reply-line .command-reply {
+  display: block;
+  color: var(--text-muted);
+  animation: reply-life 7s var(--ease) both;
+}
+
+.command-reply-line .command-reply.is-error {
+  color: var(--error);
+}
+
+@keyframes reply-life {
+  0% {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  6%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The help sheet, opened from the ? at the bottom right: the one other surface, and only while
+   it's open. */
+.help-sheet {
+  position: absolute;
+  right: 20px;
+  bottom: 60px;
+  z-index: 4;
+  width: 360px;
+  max-height: calc(100vh - 140px);
+  padding: 22px 22px 26px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: var(--surface);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  animation: sheet-in var(--settle) var(--ease) both;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.stage-help {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.help-text {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.help-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  list-style: none;
+}
+
+.help-list strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.help-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-example {
+  padding: 3px 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: left;
+}
+
+.help-example::before {
+  content: '› ';
+  color: var(--text-faint);
+}
+
+.help-example:hover {
+  color: var(--text);
 }

@@ -64,6 +64,22 @@ export const ExpandIcon = () => (
   </Icon>
 );
 
+// Run a command: an arrow into the line.
+export const SubmitIcon = () => (
+  <Icon size={16}>
+    <path d="M4 10h11M11 6l4 4-4 4" />
+  </Icon>
+);
+
+// Help: a question mark in a ring.
+export const HelpIcon = () => (
+  <Icon>
+    <circle cx="10" cy="10" r="7.25" />
+    <path d="M7.9 7.9a2.15 2.15 0 1 1 3 2c-.6.27-.9.7-.9 1.35v.25" />
+    <circle cx="10" cy="14" r="0.4" fill="currentColor" />
+  </Icon>
+);
+
 export const CloseIcon = () => (
   <Icon size={14}>
     <path d="m5 5 10 10M15 5 5 15" />

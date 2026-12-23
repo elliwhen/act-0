@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AddToStage } from './components/AddToStage';
+import { CutoutPicker } from './components/CutoutPicker';
 import { type CommandLogEntry, CommandBox } from './components/CommandBox';
 import { DrawingPad, type PaintedDrawing } from './components/DrawingPad';
 import { FacingField } from './components/FacingField';
@@ -21,10 +21,11 @@ import { PropList } from './components/PropList';
 import { ScreenPanel } from './components/ScreenPanel';
 import { StageSizeFields } from './components/StageSizeFields';
 import { StageTypePicker } from './components/StageTypePicker';
-import { StageWords } from './components/StageWords';
+import { StageHelp } from './components/StageHelp';
 import { TurntablePanel } from './components/TurntablePanel';
 import TopNav from './components/TopNav';
-import { ExpandIcon, FrameIcon } from './components/icons';
+import { ExpandIcon, FrameIcon, HelpIcon } from './components/icons';
+import { usePresence } from './hooks/usePresence';
 import { applyCommand, type CommandResult, facingDegrees, lockedMessage, setLabel } from './stage/actions';
 import { type Command, parseCommand } from './stage/commands';
 import { formatFootprint, isPaintable } from './stage/props';
@@ -163,10 +164,15 @@ function migratedStoryWork(setKey: string): Record<string, SetStoryboards> {
 }
 
 // How the stage's big components are named in Build mode.
-const COMPONENT_LABELS: Record<StageComponent | 'photo', string> = {
+// The stage's components, plus the two ways to add things other than typing: a stage photo, and a
+// painted cutout. Each opens its tools in Build mode.
+type OpenableComponent = StageComponent | 'photo' | 'cutout';
+
+const COMPONENT_LABELS: Record<OpenableComponent, string> = {
   backdrop: 'Backdrop',
   turntable: 'Turntable',
   photo: 'From a stage photo',
+  cutout: 'Cutout',
 };
 
 // The walls a backdrop can hang on, as the wall buttons name them and in sentences.
@@ -212,10 +218,22 @@ export default function App() {
     setMode(next);
     saveWorkspaceMode(next);
   };
+  // A mode's name toggles its controls: click it again to put them away and see just the stage
+  // (nothing else changes: camera, set and selection stay as they are); click another to swap.
+  const toggleMode = (next: WorkspaceMode) => {
+    if (next === mode) {
+      setControlsHidden(!controlsHidden);
+      return;
+    }
+    changeMode(next);
+    setControlsHidden(false);
+  };
   // N tucks the floating controls away so only the stage and the top row show.
   const [controlsHidden, setControlsHidden] = useState(false);
+  // The help sheet behind the ? icon.
+  const [helpOpen, setHelpOpen] = useState(false);
   // Which of the backdrop, turntable, or photo tools is open in Build mode.
-  const [openComponent, setOpenComponent] = useState<StageComponent | 'photo' | null>(null);
+  const [openComponent, setOpenComponent] = useState<OpenableComponent | null>(null);
   // Clean view: only the world fills the screen (no panel, buttons, or name tags), for watching
   // or recording a walk-around. Esc brings everything back.
   const [cleanView, setCleanView] = useState(false);
@@ -345,7 +363,7 @@ export default function App() {
   // Counts requests for a person's view, so asking again faces their head straight ahead.
   const [viewAsked, setViewAsked] = useState(0);
   // The storyboard strip, and each camera's shot as a picture while it's open.
-  const storyboardOpen = mode === 'storyboard';
+  const storyboardOpen = mode === 'storyboard' && !controlsHidden;
   const [shots, setShots] = useState<Record<string, string>>({});
   // The Story tab: each set's storyboards (several stories told on the same set, kept in this
   // browser by set), their scenes as staged (rebuilt from their plans when needed), the scene
@@ -1460,7 +1478,18 @@ export default function App() {
   // turntable once there). Add: what can go in. A component opened in one stays open when adding
   // or removing it moves it to the other.
   const { onStage: componentsOnStage, toAdd: componentsToAdd } = stageComponents(scene);
-  const componentControls: Record<StageComponent | 'photo', ReactNode> = {
+  const componentControls: Record<OpenableComponent, ReactNode> = {
+    cutout: (
+      <div className="component-controls">
+        <CutoutPicker
+          drawings={drawings}
+          onAddDrawing={addDrawingToStage}
+          onEditDrawing={setDrawingPad}
+          onRemoveDrawing={removeDrawing}
+          onDraw={() => setDrawingPad('new')}
+        />
+      </div>
+    ),
     backdrop: (
       <div className="component-controls">
         <p className="section-intro">
@@ -1557,7 +1586,7 @@ export default function App() {
       </div>
     ),
   };
-  const componentRow = (component: StageComponent | 'photo', where: 'onStage' | 'add') => {
+  const componentRow = (component: OpenableComponent, where: 'onStage' | 'add') => {
     // A turntable has nothing to choose first, so under Add it's a one-click add, never opened.
     const addsAtOnce = where === 'add' && component === 'turntable';
     const open = openComponent === component && !addsAtOnce;
@@ -1651,31 +1680,18 @@ export default function App() {
     <section className="float-group add-group" aria-label="Add to stage">
       <h2 className="section-bar">Add to stage</h2>
       <div className="float-group-scroll">
+        <CommandBox
+          log={log}
+          onRun={runCommand}
+          unclear={unclear?.parts ?? null}
+          onCopyAskPrompt={copyAskPrompt}
+          onApplyAnswer={applyClaudeCommands}
+          onDismissUnclear={() => setUnclear(null)}
+        />
         <ul className="component-list">
-          {[...componentsToAdd, 'photo' as const].map((component) => componentRow(component, 'add'))}
+          {[...componentsToAdd, 'photo' as const, 'cutout' as const].map((component) => componentRow(component, 'add'))}
         </ul>
-        <AddToStage
-            drawings={drawings}
-            onRun={runCommand}
-            onAddDrawing={addDrawingToStage}
-            onEditDrawing={setDrawingPad}
-            onRemoveDrawing={removeDrawing}
-            onDraw={() => setDrawingPad('new')}
-          />
       </div>
-    </section>
-  );
-  const commandGroup = (
-    <section className="float-group command-group" aria-label="Commands">
-      <CommandBox
-            log={log}
-            onRun={runCommand}
-            unclear={unclear?.parts ?? null}
-            onCopyAskPrompt={copyAskPrompt}
-            onApplyAnswer={applyClaudeCommands}
-            onDismissUnclear={() => setUnclear(null)}
-          />
-      <StageWords />
     </section>
   );
 
@@ -1699,7 +1715,15 @@ export default function App() {
       </p>
     </div>
   );
-  const column = mode === 'stage' ? columnParts.stage : columnParts.story;
+  // Each mode's controls, the help sheet, and the storyboard strip animate in and out.
+  const shown = !controlsHidden && !cleanView;
+  const buildShown = usePresence(shown && mode === 'build');
+  const stageShown = usePresence(shown && mode === 'stage');
+  const storyShown = usePresence(shown && mode === 'storyboard');
+  const stripShown = usePresence(storyboardOpen && !cleanView);
+  const selectionShown = usePresence(shown && selectedProps.length > 0);
+  const helpShown = usePresence(helpOpen && !cleanView);
+  const leaving = (presence: { leaving: boolean }) => (presence.leaving ? ' is-leaving' : '');
 
   return (
     <div className={`app mode-${mode}${cleanView ? ' clean-view' : ''}${controlsHidden ? ' controls-hidden' : ''}`}>
@@ -1780,16 +1804,15 @@ export default function App() {
         )}
         {!cleanView && (
           <>
-            {!controlsHidden && mode === 'build' && (
-              <div key="build" className="build-groups">
+            {buildShown.mounted && (
+              <div className={`build-groups${leaving(buildShown)}`}>
                 {onStageGroup}
                 {addGroup}
-                {commandGroup}
               </div>
             )}
-            {!controlsHidden && mode === 'storyboard' && (
-              <aside key="storyboard" className="float-group story-group" aria-label="Storyboard">
-                <div className="float-group-scroll">{column}</div>
+            {storyShown.mounted && (
+              <aside className={`float-group story-group${leaving(storyShown)}`} aria-label="Storyboard">
+                <div className="float-group-scroll">{columnParts.story}</div>
               </aside>
             )}
             <TopNav
@@ -1798,17 +1821,18 @@ export default function App() {
               onUndo={() => stepThroughHistory('undo')}
               onRedo={() => stepThroughHistory('redo')}
               mode={mode}
-              onMode={changeMode}
+              modeShown={!controlsHidden}
+              onMode={toggleMode}
               setsMenu={savedSetsMenu}
               accountMenu={accountMenu}
             />
-            {!controlsHidden && mode === 'stage' && (
-              <aside key="stage" className="float-group stage-group" aria-label="Stage">
-                <div className="float-group-scroll">{column}</div>
+            {stageShown.mounted && (
+              <aside className={`float-group stage-group${leaving(stageShown)}`} aria-label="Stage">
+                <div className="float-group-scroll">{columnParts.stage}</div>
               </aside>
             )}
-            {selectedProps.length > 0 && !controlsHidden && (
-              <div className="selection-tools">
+            {selectionShown.mounted && selectedProps.length > 0 && (
+              <div className={`selection-tools${leaving(selectionShown)}`}>
                 <HandleModeBar
                   mode={handleMode}
                   locked={selectedProps.some((prop) => prop.locked)}
@@ -1829,11 +1853,16 @@ export default function App() {
               </div>
             )}
             <div className="corner-tools">
-              {controlsHidden && (
-                <button type="button" className="corner-text" title="Show the controls (N)" onClick={() => setControlsHidden(false)}>
-                  Controls
-                </button>
-              )}
+              <button
+                type="button"
+                className={`nav-icon${helpOpen ? ' is-active' : ''}`}
+                aria-label="Help"
+                aria-expanded={helpOpen}
+                title="Help"
+                onClick={() => setHelpOpen(!helpOpen)}
+              >
+                <HelpIcon />
+              </button>
               <button type="button" className="nav-icon" aria-label="Reset view" title="Reset view" onClick={backToAudience}>
                 <FrameIcon />
               </button>
@@ -1847,9 +1876,15 @@ export default function App() {
                 <ExpandIcon />
               </button>
             </div>
+            {helpShown.mounted && (
+              <div className={`help-sheet${leaving(helpShown)}`} role="dialog" aria-label="Help">
+                <StageHelp onRun={runCommand} />
+              </div>
+            )}
           </>
         )}
-        {storyboardOpen && !cleanView && (
+        {stripShown.mounted && (
+          <div className={`strip-presence${leaving(stripShown)}`}>
           <Storyboard
             frames={frames(scene)}
             shots={shots}
@@ -1858,8 +1893,9 @@ export default function App() {
             onCaption={(camera, text) =>
               runPanelCommand(`caption ${propLabel(camera).toLowerCase()}`, { action: 'caption', id: camera.id, text })
             }
-            onClose={() => changeMode('build')}
+            onClose={() => setControlsHidden(true)}
           />
+          </div>
         )}
         {viewer ? (
           <div className="photo-banner" role="status">
@@ -1883,9 +1919,7 @@ export default function App() {
               Back to my set
             </button>
           </div>
-        ) : (
-          <p className="view-hint">Drag a prop to move it · Shift-click to pick several · drag the stage to orbit</p>
-        )}
+        ) : null}
       </main>
 
       {drawingPadOpen && (

@@ -356,16 +356,9 @@ export function formatFootprint(size: PropSize): string {
   return `${formatLength(size.width)} × ${formatLength(size.depth)}`;
 }
 
-// The command that adds one of a kind of prop, as someone would type it ("add a chair"), so a
-// click on the Add to stage buttons and typing do exactly the same thing.
+// The command that adds one of a kind of prop, as someone would type it ("add a chair").
 export function addCommandFor(kind: PropKind): string {
   return kind === 'stairs' ? 'add a staircase' : `add a ${PROP_INFO[kind].name.toLowerCase()}`;
-}
-
-// A prop's usual size in words: a person's height, or anything else's floor space.
-export function usualSizeText(kind: PropKind): string {
-  const { size } = PROP_INFO[kind];
-  return kind === 'person' ? `${formatLength(size.height)} tall` : formatFootprint(size);
 }
 
 // Ground covers lie flat on the floor like a rug, so they never take up room: people walk over

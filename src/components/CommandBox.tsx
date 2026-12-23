@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { EXAMPLE_COMMANDS } from '../stage/commands';
+import { SubmitIcon } from './icons';
 
 export interface CommandLogEntry {
   id: number;
@@ -19,13 +19,14 @@ interface CommandBoxProps {
   onDismissUnclear: () => void;
 }
 
-// Where commands are typed, with the replies so far and example commands to click.
+// One line where anything can be typed: a command ("add a table center stage", "move Sam
+// downstage", "make it bigger") or a whole paragraph describing the scene. The app's reply shows
+// faintly under it for a moment.
 export function CommandBox({ log, onRun, unclear, onCopyAskPrompt, onApplyAnswer, onDismissUnclear }: CommandBoxProps) {
   const [text, setText] = useState('');
   // Up/down arrows walk back through earlier commands, like a terminal.
   const [historyIndex, setHistoryIndex] = useState<number | null>(null);
-  // Ready to type on load, without scrolling there: on a narrow screen the box is below the stage,
-  // and scrolling to it would hide the stage on a first visit.
+  // Ready to type when it appears, without scrolling the page.
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => inputRef.current?.focus({ preventScroll: true }), []);
 
@@ -48,26 +49,16 @@ export function CommandBox({ log, onRun, unclear, onCopyAskPrompt, onApplyAnswer
     setText(log[index].text);
   };
 
-  const latest = log.slice(-4);
+  const latest = log.at(-1);
 
   return (
     <div className="command-box">
-      <ol className="command-log" aria-live="polite">
-        {latest.length === 0 && <li className="command-hint">Type a command below, or click an example.</li>}
-        {latest.map((entry) => (
-          <li key={entry.id}>
-            <span className="command-said">› {entry.text}</span>
-            <span className={`command-reply${entry.isError ? ' is-error' : ''}`}>{entry.reply}</span>
-          </li>
-        ))}
-      </ol>
-
       <form className="command-form" onSubmit={submit}>
         <textarea
           className="command-input"
-          aria-label="Command, or a paragraph describing the scene"
-          placeholder='A command, like "add a table center stage", or a whole paragraph describing the scene'
-          rows={Math.min(6, Math.max(1, text.split('\n').length, Math.ceil(text.length / 38)))}
+          aria-label="What would you like to do? A command, or a paragraph describing the scene"
+          placeholder="What would you like to do?"
+          rows={Math.min(6, Math.max(1, text.split('\n').length, Math.ceil(text.length / 40)))}
           value={text}
           onChange={(changeEvent) => setText(changeEvent.target.value)}
           onKeyDown={(keyEvent) => {
@@ -86,20 +77,20 @@ export function CommandBox({ log, onRun, unclear, onCopyAskPrompt, onApplyAnswer
           }}
           ref={inputRef}
         />
-        <button type="submit" className="primary-button">
-          Run
+        <button type="submit" className="command-submit" aria-label="Run" title="Run (Enter)" disabled={text.trim() === ''}>
+          <SubmitIcon />
         </button>
       </form>
 
-      {unclear && <AskClaude unclear={unclear} onCopyPrompt={onCopyAskPrompt} onApply={onApplyAnswer} onDismiss={onDismissUnclear} />}
+      <p className="command-reply-line" aria-live="polite">
+        {latest && (
+          <span key={latest.id} className={`command-reply${latest.isError ? ' is-error' : ''}`}>
+            {latest.reply}
+          </span>
+        )}
+      </p>
 
-      <div className="examples">
-        {EXAMPLE_COMMANDS.map((example) => (
-          <button key={example} type="button" className="example-chip" onClick={() => onRun(example)}>
-            {example}
-          </button>
-        ))}
-      </div>
+      {unclear && <AskClaude unclear={unclear} onCopyPrompt={onCopyAskPrompt} onApply={onApplyAnswer} onDismiss={onDismissUnclear} />}
     </div>
   );
 }

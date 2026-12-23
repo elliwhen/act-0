@@ -3,6 +3,7 @@
 // and closes on a click anywhere else or Esc.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { usePresence } from '../hooks/usePresence';
 import type { WorkspaceMode } from '../stage/workspaceMode';
 import { AccountIcon, FolderIcon, RedoIcon, UndoIcon } from './icons';
 
@@ -20,14 +21,29 @@ interface TopNavProps {
   onUndo: () => void;
   onRedo: () => void;
   mode: WorkspaceMode;
+  // Whether that mode's controls are showing; clicking its name again puts them away.
+  modeShown: boolean;
   onMode: (mode: WorkspaceMode) => void;
   setsMenu: ReactNode;
   accountMenu: ReactNode;
 }
 
-export default function TopNav({ canUndo, canRedo, onUndo, onRedo, mode, onMode, setsMenu, accountMenu }: TopNavProps) {
+export default function TopNav({
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  mode,
+  modeShown,
+  onMode,
+  setsMenu,
+  accountMenu,
+}: TopNavProps) {
   const [open, setOpen] = useState<Menu | null>(null);
   const navRef = useRef<HTMLElement>(null);
+  // The menu last opened, kept while it animates out.
+  const [lastMenu, setLastMenu] = useState<Menu>('sets');
+  const menuShown = usePresence(open !== null);
 
   useEffect(() => {
     if (!open) {
@@ -51,7 +67,10 @@ export default function TopNav({ canUndo, canRedo, onUndo, onRedo, mode, onMode,
     };
   }, [open]);
 
-  const toggle = (menu: Menu) => setOpen(open === menu ? null : menu);
+  const toggle = (menu: Menu) => {
+    setLastMenu(menu);
+    setOpen(open === menu ? null : menu);
+  };
 
   return (
     <nav className="top-nav" ref={navRef} aria-label="Workspace">
@@ -81,8 +100,9 @@ export default function TopNav({ canUndo, canRedo, onUndo, onRedo, mode, onMode,
             key={item.mode}
             type="button"
             role="tab"
-            aria-selected={mode === item.mode}
-            className={`nav-mode${mode === item.mode ? ' is-active' : ''}`}
+            aria-selected={modeShown && mode === item.mode}
+            aria-expanded={modeShown && mode === item.mode}
+            className={`nav-mode${mode === item.mode ? ' is-current' : ''}${modeShown && mode === item.mode ? ' is-active' : ''}`}
             onClick={() => onMode(item.mode)}
           >
             {item.label}
@@ -111,9 +131,14 @@ export default function TopNav({ canUndo, canRedo, onUndo, onRedo, mode, onMode,
           <AccountIcon />
         </button>
       </div>
-      {open && (
-        <div className="nav-menu" role="dialog" aria-label={open === 'sets' ? 'Saved sets' : 'Account'}>
-          {open === 'sets' ? setsMenu : accountMenu}
+      {menuShown.mounted && (
+        <div
+          key={lastMenu}
+          className={`nav-menu${menuShown.leaving ? ' is-leaving' : ''}`}
+          role="dialog"
+          aria-label={lastMenu === 'sets' ? 'Saved sets' : 'Account'}
+        >
+          {lastMenu === 'sets' ? setsMenu : accountMenu}
         </div>
       )}
     </nav>

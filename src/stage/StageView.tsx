@@ -129,7 +129,8 @@ function pieceNearness(outline: { u: number; v: number }[], depth: DepthMap) {
 }
 
 // The light studio around the built stage, and the dark around a stage photo.
-const STUDIO_BACKGROUND = '#f3f2ef';
+// The workspace around the stage: near-black, so the lit set is what you look at.
+const STUDIO_BACKGROUND = '#0a0a0a';
 const PHOTO_SURROUNDINGS = '#141414';
 
 // Where the camera starts: roughly a seat in the middle of the house, far enough back to see

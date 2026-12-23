@@ -1,19 +1,33 @@
-/* Clean white with blue-gray (slate) accents (Elli's pick, 2026-11-27), in Inter, bundled with the app. */
+/* ACT 0's interface: cinematic and monochrome (Elli's direction, 2026-12-22). White type and thin
+   line icons float straight over a near-black workspace, with no bars, cards or panels behind
+   them. Brightness carries the hierarchy: full white is active or selected, about 60% is
+   available, about 50% is a label or hint (still readable). Only the 3D stage has color. */
 :root {
-  --bg: #ffffff;
-  --text: #262424;
-  --text-muted: #6c6866;
-  --line: rgba(38, 36, 36, 0.09);
-  --hover: rgba(38, 36, 36, 0.06);
-  --bar: #e8ecf0;
-  --accent: #6b7a89;
-  --accent-text: #3e4a56;
-  --error: #a5484f;
+  --bg: #070707;
+  --text: #f4f3f1;
+  --text-muted: rgba(244, 243, 241, 0.68);
+  --text-faint: rgba(244, 243, 241, 0.5);
+  --line: rgba(244, 243, 241, 0.12);
+  --hover: rgba(244, 243, 241, 0.06);
+  --bar: rgba(244, 243, 241, 0.1);
+  --accent: rgba(244, 243, 241, 0.85);
+  --accent-text: #ffffff;
+  --error: #d99a9e;
+  /* Only for temporary things (a menu, a banner) where words cross the stage. */
+  --surface: rgba(12, 12, 12, 0.78);
+  --edge-shade: rgba(7, 7, 7, 0.72);
   --font: 'Inter Variable', 'Helvetica Neue', Arial, sans-serif;
+  /* One motion language: a long, soft landing, at three speeds. */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --quick: 160ms;
+  --settle: 320ms;
+  --scene: 480ms;
 
   font-family: var(--font);
-  font-size: 15px;
-  color-scheme: light;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.005em;
+  color-scheme: dark;
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
@@ -26,6 +40,7 @@
 body {
   margin: 0;
   background: var(--bg);
+  overflow: hidden;
 }
 
 button {
@@ -33,72 +48,53 @@ button {
   color: inherit;
   cursor: pointer;
   transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease;
+    color var(--quick) var(--ease),
+    opacity var(--quick) var(--ease),
+    background-color var(--quick) var(--ease),
+    border-color var(--quick) var(--ease);
 }
 
-/* Layout: the 3D stage fills the window, with the panel on the right. */
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: rgba(244, 243, 241, 0.25);
+}
+
+/* Fields: no filled boxes. One-line fields sit on a hairline; text areas get a faint outline so
+   their size shows. Component rules below refine these. */
+input,
+textarea,
+select {
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+
+textarea {
+  border: 1px solid var(--line);
+}
+
+select option {
+  background: #111111;
+  color: var(--text);
+}
+
+/* Layout: the 3D stage fills the whole window; everything else floats on it. */
 
 .app {
-  display: grid;
-  grid-template-columns: var(--grid-columns, minmax(0, 1fr) 6px 380px);
-  grid-template-rows: var(--grid-rows, minmax(0, 1fr));
-  grid-template-areas: var(--grid-areas, 'view edge0 panel0');
   height: 100vh;
 }
 
 .viewport {
-  grid-area: view;
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-}
-
-/* The edge between the stage and the panel, dragged to resize it. */
-.panel-splitter {
-  background: var(--line);
-  cursor: col-resize;
-  touch-action: none;
-}
-
-.panel-splitter[data-side='bottom'] {
-  cursor: row-resize;
-}
-
-.panel-splitter:hover,
-.panel-splitter:focus-visible {
-  outline: none;
-  background: var(--accent);
-}
-
-/* Where the panel sits, and hiding it, at its top right. */
-.panel-dock {
-  display: flex;
-  justify-content: flex-end;
-  gap: 2px;
-  margin: -12px -10px -14px 0;
-}
-
-.panel-dock-button {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-muted);
-}
-
-.panel-dock-button:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.panel-dock-button.is-on {
-  color: var(--accent-text);
+  position: absolute;
+  inset: 0;
 }
 
 .stage-view {
@@ -110,123 +106,314 @@ button {
   display: block;
 }
 
+/* The top edge: one row of icons and words, no bar behind it. */
+.top-nav {
+  position: absolute;
+  top: 18px;
+  right: 24px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  animation: float-in var(--scene) var(--ease) both;
+}
+
+.nav-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.nav-modes {
+  gap: 22px;
+}
+
+.nav-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.nav-icon:hover,
+.nav-icon.is-active {
+  color: var(--text);
+}
+
+.nav-icon:active {
+  opacity: 0.6;
+}
+
+.nav-icon.is-idle {
+  color: var(--text-faint);
+}
+
+.nav-mode {
+  position: relative;
+  padding: 6px 0;
+  border: none;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.nav-mode:hover {
+  color: var(--text-muted);
+}
+
+/* The active mode: full white, with a hairline under it. */
+.nav-mode::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--text);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--settle) var(--ease);
+}
+
+.nav-mode.is-active {
+  color: var(--text);
+}
+
+.nav-mode.is-active::after {
+  transform: scaleX(1);
+}
+
+/* A menu opened from the top row (saved sets, account): the one place a surface appears. */
+.nav-menu {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 340px;
+  max-height: min(70vh, 640px);
+  padding: 20px;
+  overflow-y: auto;
+  background: var(--surface);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  animation: menu-in var(--settle) var(--ease) both;
+}
+
+.menu-title {
+  margin: 0 0 10px;
+  color: var(--text-faint);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.menu-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* The left edge: the set's name on top, then the mode's controls. A soft shade at the very edge
+   keeps the words readable over a bright stage without a box behind them. */
+.left-edge {
+  position: absolute;
+  top: 20px;
+  left: 28px;
+  bottom: 20px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: 300px;
+  pointer-events: none;
+}
+
+.left-edge > * {
+  pointer-events: auto;
+}
+
+.viewport::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  width: 420px;
+  background: linear-gradient(to right, var(--edge-shade), transparent);
+  pointer-events: none;
+  transition: opacity var(--scene) var(--ease);
+}
+
+.app.mode-stage .viewport::before {
+  inset: 0 0 0 auto;
+  background: linear-gradient(to left, var(--edge-shade), transparent);
+}
+
+.app.controls-hidden .viewport::before,
+.app.clean-view .viewport::before {
+  opacity: 0;
+}
+
+/* A mode's controls, floating in a column: no box, grouped by space and type. Its ends fade so
+   long lists scroll away softly. */
+.float-column {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  padding: 4px 8px 48px 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 48px), transparent);
+}
+
+.float-column::-webkit-scrollbar {
+  display: none;
+}
+
+/* Each group in a column comes in a moment after the one above it. */
+.float-column > * {
+  animation: float-in var(--scene) var(--ease) both;
+}
+
+.float-column > *:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.float-column > *:nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.float-column > *:nth-child(n + 4) {
+  animation-delay: 120ms;
+}
+
+.app.mode-storyboard .left-edge {
+  bottom: 290px;
+}
+
+.right-edge {
+  position: absolute;
+  top: 76px;
+  right: 28px;
+  bottom: 20px;
+  z-index: 2;
+  width: 300px;
+}
+
+/* Bottom right: reset view and clean view. */
+.corner-tools {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  animation: float-in var(--scene) var(--ease) both;
+}
+
+.corner-text {
+  margin-right: 10px;
+  padding: 6px 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.corner-text:hover {
+  color: var(--text);
+}
+
+/* Tools for what's selected, low in the middle of the stage. */
+.selection-tools {
+  position: absolute;
+  left: 50%;
+  bottom: 52px;
+  z-index: 2;
+  transform: translateX(-50%);
+}
+
 .view-hint {
   position: absolute;
   left: 50%;
-  bottom: 14px;
+  bottom: 20px;
+  z-index: 1;
   margin: 0;
-  padding: 6px 14px;
   transform: translateX(-50%);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.85);
-  color: var(--text-muted);
-  font-size: 13px;
+  color: var(--text-faint);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
   pointer-events: none;
+}
+
+@keyframes float-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
 }
 
 .handle-modes {
   display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 1px 4px rgba(38, 36, 36, 0.15);
-  animation: fade-in 200ms ease-out;
+  gap: 18px;
+  align-items: center;
+  animation: float-in var(--settle) var(--ease) both;
 }
 
 .handle-mode {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
+  padding: 4px 0;
   border: none;
-  border-radius: 7px;
   background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
 }
 
 .handle-mode:hover {
-  background: var(--hover);
+  color: var(--text);
 }
 
 .mode-group {
   display: flex;
-  gap: 4px;
-  padding-right: 4px;
+  gap: 18px;
+  padding-right: 18px;
   border-right: 1px solid var(--line);
 }
 
 .handle-mode.is-locked {
-  background: #ebe9e6;
-  font-weight: 600;
+  color: var(--text);
 }
 
 .handle-mode.is-selected {
-  background: var(--bar);
-  font-weight: 600;
+  color: var(--text);
 }
 
 .handle-mode kbd {
-  padding: 0 5px;
+  padding: 0 4px;
   border: 1px solid var(--line);
-  border-radius: 4px;
-  background: #ffffff;
-  color: var(--text-muted);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-faint);
   font-family: inherit;
-  font-size: 11px;
-}
-
-/* Along the top of the 3D view: the handle modes on the left, the view buttons on the right,
-   wrapping onto a second line when the view is narrow so they never overlap. */
-.view-toolbar {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  right: 14px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.view-toolbar > * {
-  pointer-events: auto;
-}
-
-.view-buttons {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.view-button {
-  padding: 6px 12px;
-  border: none;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 1px 4px rgba(38, 36, 36, 0.15);
-  font-size: 14px;
-}
-
-.view-button:hover {
-  background: #ffffff;
-}
-
-/* Undo and redo arrows: dimmed when there's nothing to take back or bring back. */
-.history-button {
-  padding: 6px 8px;
-  font-size: 13px;
-  line-height: 1;
-}
-
-.history-button.is-idle {
-  color: var(--text-muted);
-  opacity: 0.6;
-}
-
-.view-button.is-on {
-  background: var(--bar);
-  color: var(--accent-text);
+  font-size: 10px;
 }
 
 /* Game-style controls in a person's or camera's view: arrows bottom left, turns bottom right. */
@@ -256,24 +443,20 @@ button {
 }
 
 .view-pad-button {
-  width: 48px;
-  height: 48px;
-  border: none;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow: 0 1px 4px rgba(38, 36, 36, 0.2);
-  color: var(--text);
-  font-size: 20px;
-  line-height: 1;
-  pointer-events: auto;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 14px;
 }
 
 .view-pad-button:hover {
-  background: #ffffff;
+  color: var(--text);
 }
 
 .view-pad-button:active {
@@ -312,9 +495,9 @@ button {
   display: grid;
   gap: 8px;
   padding: 10px 12px 12px;
-  border-radius: 12px;
-  background: rgba(32, 34, 38, 0.92);
-  color: #f2f4f6;
+  border-radius: 3px;
+  background: linear-gradient(to top, rgba(7, 7, 7, 0.9), rgba(7, 7, 7, 0.55) 70%, transparent);
+  color: var(--text);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 
@@ -330,7 +513,7 @@ button {
 }
 
 .storyboard-count {
-  color: #b9c0c8;
+  color: var(--text-faint);
   font-size: 13px;
 }
 
@@ -338,21 +521,21 @@ button {
   margin-left: auto;
   border: none;
   background: transparent;
-  color: #d8dde2;
+  color: var(--text-muted);
   font-size: 20px;
   line-height: 1;
   width: 30px;
   height: 30px;
-  border-radius: 6px;
+  border-radius: 3px;
 }
 
 .storyboard-close:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--hover);
 }
 
 .storyboard-empty {
   margin: 0;
-  color: #d8dde2;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -375,10 +558,10 @@ button {
   display: block;
   padding: 0;
   border: 2px solid transparent;
-  border-radius: 6px;
+  border-radius: 3px;
   overflow: hidden;
   aspect-ratio: 16 / 10;
-  background: #0d0f12;
+  background: #000;
   cursor: pointer;
 }
 
@@ -398,7 +581,7 @@ button {
   display: grid;
   place-items: center;
   height: 100%;
-  color: #9aa3ad;
+  color: var(--text-faint);
   font-size: 12px;
 }
 
@@ -413,7 +596,7 @@ button {
 }
 
 .storyboard-lens {
-  color: #b9c0c8;
+  color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
 
@@ -422,17 +605,17 @@ button {
   box-sizing: border-box;
   resize: none;
   padding: 5px 7px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #f2f4f6;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text);
   font: inherit;
   font-size: 13px;
   line-height: 1.35;
 }
 
 .storyboard-caption::placeholder {
-  color: #8f98a2;
+  color: var(--text-faint);
 }
 
 .storyboard-caption:focus {
@@ -459,25 +642,15 @@ button {
   gap: 12px;
   max-width: calc(100% - 32px);
   padding: 8px 8px 8px 16px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 1px 4px rgba(38, 36, 36, 0.15);
+  border-radius: 3px;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   transform: translateX(-50%);
   font-size: 14px;
   animation: fade-in 200ms ease-out;
 }
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  min-height: 0;
-  padding: 24px 22px;
-  overflow-y: auto;
-}
-
-
-/* The set's name, dates, and notes at the top of the panel: plain text until clicked. */
+/* The set's name, dates, and notes in the top-left corner: plain text until clicked. */
 .set-header {
   display: flex;
   flex-direction: column;
@@ -486,109 +659,80 @@ button {
 
 .set-title,
 .set-notes {
-  /* The padding sits outside the panel's text edge, so the words line up with the panel. */
-  width: calc(100% + 12px);
-  margin: 0 -6px;
-  padding: 2px 6px;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 2px 0;
+  border: none;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
   background: transparent;
   color: var(--text);
   font-family: var(--font);
+  transition: border-color var(--quick) var(--ease);
 }
 
 .set-title {
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.2;
+  font-size: 22px;
+  font-weight: 300;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
 }
 
 .set-title::placeholder {
-  color: var(--text-muted);
-  font-style: italic;
+  color: var(--text-faint);
 }
 
 .set-notes {
-  font-size: 15px;
-  line-height: 1.4;
-  resize: vertical;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  resize: none;
 }
 
 .set-notes::placeholder {
-  color: var(--text-muted);
+  color: var(--text-faint);
 }
 
 .set-title:hover,
 .set-notes:hover {
-  background: var(--hover);
+  border-bottom-color: var(--line);
 }
 
 .set-title:focus,
 .set-notes:focus {
   outline: none;
-  border-color: var(--accent);
-  background: var(--bg);
+  border-bottom-color: var(--accent);
 }
 
 .set-dates {
   margin: 0;
-  color: var(--text-muted);
-  font-size: 13px;
+  color: var(--text-faint);
+  font-size: 11px;
+  letter-spacing: 0.04em;
 }
 
-/* Section bars, like the planner's Notion-style headings. */
+/* A group's name: small, spaced capitals, dim, with no bar behind it. */
 .section-bar {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 6px 12px;
-  border-radius: 6px;
-  background: var(--bar);
-  font-size: 19px;
-  font-weight: 700;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 
 .count {
-  padding: 0 8px;
-  border-radius: 999px;
-  background: #ffffff;
-  font-size: 13px;
+  color: var(--text-faint);
+  font-size: 11px;
   font-weight: 400;
+  letter-spacing: 0.04em;
 }
 
 /* Stage type picker */
-
-.panel-tabs {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
-  background: var(--hover);
-}
-
-.panel-tab {
-  min-width: 0;
-  padding: 8px 4px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.panel-tab:hover {
-  background: rgba(255, 255, 255, 0.6);
-}
-
-.panel-tab.is-selected {
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgba(38, 36, 36, 0.15);
-  font-weight: 600;
-}
 
 .stage-types {
   display: grid;
@@ -601,34 +745,43 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 8px 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #ffffff;
+  gap: 6px;
+  padding: 8px 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-faint);
   text-align: center;
 }
 
 .stage-type:hover {
-  background: var(--hover);
+  color: var(--text-muted);
 }
 
 .stage-type.is-selected {
-  border-color: var(--accent);
-  background: var(--bar);
+  color: var(--text);
 }
 
 .stage-type-map {
   width: 100%;
   max-width: 88px;
+  opacity: 0.45;
+  transition: opacity var(--settle) var(--ease);
+}
+
+.stage-type:hover .stage-type-map {
+  opacity: 0.7;
+}
+
+.stage-type.is-selected .stage-type-map {
+  opacity: 1;
 }
 
 .stage-type-name {
-  font-size: 15px;
+  font-size: 13px;
 }
 
 .stage-type.is-selected .stage-type-name {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .stage-type-about {
@@ -638,19 +791,19 @@ button {
 }
 
 .map-stage {
-  fill: #d9c3a0;
+  fill: rgba(244, 243, 241, 0.55);
 }
 
 .map-stage-edge {
-  fill: #9c7f55;
+  fill: rgba(244, 243, 241, 0.3);
 }
 
 .map-room {
-  fill: #2f2d2c;
+  fill: rgba(244, 243, 241, 0.08);
 }
 
 .map-floor {
-  fill: #55514e;
+  fill: rgba(244, 243, 241, 0.22);
 }
 
 .map-seat {
@@ -659,15 +812,16 @@ button {
 
 .toggle {
   display: flex;
-  margin-top: 6px;
+  margin-top: 10px;
   align-items: center;
-  gap: 8px;
-  font-size: 14px;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 13px;
   cursor: pointer;
 }
 
 .toggle input {
-  accent-color: var(--accent-text);
+  accent-color: #e9e8e6;
 }
 
 /* A switch that belongs to the one above it, like the theater walls under the seating. */
@@ -692,10 +846,12 @@ button {
 .size-field input {
   width: 64px;
   padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
   font: inherit;
   color: var(--text);
+  background: transparent;
 }
 
 .size-field input:focus {
@@ -712,15 +868,16 @@ button {
 }
 
 .secondary-button {
-  padding: 5px 12px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: #ffffff;
-  font-size: 14px;
+  padding: 4px 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
 }
 
 .secondary-button:hover {
-  border-color: var(--accent);
+  color: var(--text);
 }
 
 .screen-name {
@@ -746,10 +903,12 @@ button {
 .facing-field input {
   width: 68px;
   padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
   font: inherit;
   color: var(--text);
+  background: transparent;
 }
 
 .facing-field input:focus {
@@ -777,10 +936,12 @@ button {
   width: 40px;
   height: 28px;
   padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #ffffff;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
   cursor: pointer;
+  color: var(--text);
 }
 
 .paint-hint {
@@ -839,7 +1000,7 @@ button {
   padding: 0;
   overflow: hidden;
   border: 2px solid var(--line);
-  border-radius: 8px;
+  border-radius: 3px;
   background: #222;
   cursor: pointer;
   transition: border-color 0.15s ease, transform 0.15s ease;
@@ -851,7 +1012,7 @@ button {
 
 .backdrop.is-showing .backdrop-preview {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(107, 122, 137, 0.25);
+  box-shadow: 0 0 0 1px var(--text);
 }
 
 .backdrop-preview img,
@@ -919,13 +1080,13 @@ button {
 .progress-track {
   height: 6px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: 2px;
   background: var(--bar);
 }
 
 .progress-fill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: 2px;
   background: var(--accent);
   transition: width 200ms ease;
 }
@@ -967,7 +1128,7 @@ button {
 
 .photo-floor-frame img {
   width: 100%;
-  border-radius: 8px;
+  border-radius: 3px;
 }
 
 .photo-floor-frame svg {
@@ -1138,9 +1299,12 @@ button {
 .command-input {
   flex: 1;
   min-width: 0;
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  padding: 8px 0;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
   font: inherit;
   line-height: 1.4;
   resize: none;
@@ -1151,7 +1315,7 @@ button {
   margin-top: 10px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 3px;
   background: var(--bar);
 }
 
@@ -1172,15 +1336,20 @@ button {
 }
 
 .primary-button {
-  padding: 8px 16px;
+  padding: 6px 0;
   border: none;
-  border-radius: 8px;
-  background: var(--bar);
-  font-weight: 600;
+  border-bottom: 1px solid var(--accent);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
 }
 
 .primary-button:hover {
-  background: #dce2e8;
+  border-bottom-color: var(--text);
+  opacity: 0.85;
 }
 
 .examples {
@@ -1191,16 +1360,15 @@ button {
 }
 
 .example-chip {
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: #ffffff;
-  color: var(--text-muted);
-  font-size: 13px;
+  padding: 2px 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 12px;
 }
 
 .example-chip:hover {
-  border-color: var(--accent);
   color: var(--text);
 }
 
@@ -1242,7 +1410,7 @@ button {
   align-items: center;
   padding: 6px 4px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 3px;
   text-align: center;
 }
 
@@ -1254,7 +1422,7 @@ button {
 .area-map-audience {
   margin: 2px 0 0;
   padding: 4px;
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--bar);
   text-align: center;
 }
@@ -1281,18 +1449,18 @@ button {
   display: flex;
   align-items: center;
   min-height: 30px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  animation: fade-in 200ms ease-out;
+  border: none;
+  color: var(--text-muted);
+  animation: float-in var(--settle) var(--ease) both;
 }
 
 .prop-row:hover {
-  background: var(--hover);
+  color: var(--text);
 }
 
 .prop-row.is-selected {
-  border-color: var(--accent);
-  background: var(--bar);
+  color: var(--text);
+  box-shadow: inset 1px 0 0 var(--text);
 }
 
 .prop-row.is-folder .prop-label {
@@ -1357,11 +1525,12 @@ button {
   flex: 1;
   min-width: 0;
   padding: 1px 6px;
-  border: 1px solid var(--accent);
-  border-radius: 4px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
   font: inherit;
   color: var(--text);
-  background: var(--bg);
+  background: transparent;
 }
 
 .rename-box:focus {
@@ -1378,40 +1547,9 @@ button {
 
 .kind-icon {
   flex: none;
+  opacity: 0.7;
 }
 
-.kind-person {
-  color: #1d9e75;
-}
-
-.kind-camera {
-  color: #7f77dd;
-}
-
-.kind-booth {
-  color: #ba7517;
-}
-
-.kind-furniture {
-  color: #d85a30;
-}
-
-.kind-levels {
-  color: #5f6f80;
-}
-
-.kind-scenery {
-  color: #d4537e;
-}
-
-.kind-garden {
-  color: #3b8a4a;
-}
-
-.kind-lamp,
-.kind-box {
-  color: #888780;
-}
 
 .row-button,
 .row-button-space {
@@ -1424,7 +1562,7 @@ button {
   display: grid;
   place-items: center;
   border: none;
-  border-radius: 6px;
+  border-radius: 3px;
   background: transparent;
   color: var(--text-muted);
   font-size: 18px;
@@ -1455,10 +1593,12 @@ button {
   flex: 1;
   min-width: 0;
   padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
   font: inherit;
   color: var(--text);
+  background: transparent;
 }
 
 .save-set input:focus {
@@ -1496,11 +1636,13 @@ button {
   box-sizing: border-box;
   width: 100%;
   padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
   font: inherit;
   font-size: 13px;
   color: var(--text-muted);
+  background: transparent;
 }
 
 .saved-empty {
@@ -1530,25 +1672,23 @@ button {
 .set-card-open {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   width: 100%;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg);
+  padding: 0;
+  border: none;
+  background: transparent;
   font: inherit;
-  color: var(--text);
+  color: var(--text-muted);
   text-align: left;
   cursor: pointer;
 }
 
 .set-card-open:hover {
-  border-color: var(--accent);
+  color: var(--text);
 }
 
 .set-card.is-current .set-card-open {
-  border-color: var(--accent);
-  background: var(--bar);
+  color: var(--text);
 }
 
 .set-card-picture {
@@ -1556,7 +1696,7 @@ button {
   width: 100%;
   aspect-ratio: 16 / 10;
   margin-bottom: 4px;
-  border-radius: 6px;
+  border-radius: 3px;
   object-fit: cover;
 }
 
@@ -1593,7 +1733,7 @@ button {
   height: 24px;
   border: none;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--surface);
   color: var(--text-muted);
   font-size: 16px;
   opacity: 0;
@@ -1690,20 +1830,17 @@ button {
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text);
+  padding: 6px 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .add-button:hover {
-  border-color: var(--accent);
-  background: var(--bar);
+  color: var(--text);
 }
 
 .add-button:active {
@@ -1747,8 +1884,8 @@ button {
   height: 24px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.92);
+  border-radius: 3px;
+  background: var(--surface);
   color: var(--text-muted);
   font-size: 14px;
   line-height: 1;
@@ -1775,7 +1912,7 @@ button {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(38, 36, 36, 0.4);
+  background: rgba(0, 0, 0, 0.6);
   animation: fade-in 150ms ease-out;
 }
 
@@ -1789,7 +1926,7 @@ button {
   padding: 20px;
   border-radius: 14px;
   background: var(--bg);
-  box-shadow: 0 8px 30px rgba(38, 36, 36, 0.25);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
 }
 
 .drawing-title {
@@ -1817,7 +1954,7 @@ button {
 .swatch {
   width: 28px;
   height: 28px;
-  border: 1px solid rgba(38, 36, 36, 0.25);
+  border: 1px solid var(--line);
   border-radius: 50%;
   cursor: pointer;
 }
@@ -1828,21 +1965,21 @@ button {
 }
 
 .chip-button {
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: #ffffff;
-  font-size: 14px;
+  padding: 3px 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 13px;
 }
 
 .chip-button:hover {
-  border-color: var(--accent);
+  color: var(--text-muted);
 }
 
 .chip-button.is-selected {
-  border-color: var(--accent);
-  background: var(--bar);
-  font-weight: 600;
+  color: var(--text);
+  box-shadow: inset 0 -1px 0 var(--text);
 }
 
 /* Light gray, so white paint still shows; it's not part of the cutout. */
@@ -1850,7 +1987,7 @@ button {
   width: 100%;
   aspect-ratio: 1;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 3px;
   background: #ece9e5;
   cursor: crosshair;
   touch-action: none;
@@ -1873,10 +2010,12 @@ button {
 .drawing-field input {
   width: 72px;
   padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
   font: inherit;
   color: var(--text);
+  background: transparent;
 }
 
 .drawing-field input[type='text'] {
@@ -1901,40 +2040,26 @@ button {
   }
 }
 
-/* Narrow windows: stage on top, panel below. */
+/* Narrow windows: the columns slim down and the top row tightens. */
 @media (max-width: 860px) {
-  /* On a narrow screen the panels go under the stage, one after the other; they can still be
-     closed or hidden, but not moved or resized. */
-  .app {
-    grid-template-columns: 1fr;
-    grid-template-rows: 60vh auto auto;
-    grid-template-areas: 'view' 'panel0' 'panel1';
-    height: auto;
+  .left-edge,
+  .right-edge {
+    width: min(260px, 44vw);
   }
 
-  .app.panels-hidden {
-    grid-template-rows: 100vh;
+  .top-nav {
+    gap: 14px;
+    right: 12px;
   }
 
-  .panel-splitter,
-  .panel-dock-button[aria-label^='Panel on'] {
-    display: none;
-  }
-
-  .panel {
-    border-top: 1px solid var(--line);
+  .nav-modes {
+    gap: 14px;
   }
 
   /* The handle buttons wrap, instead of running off the screen. */
   .handle-modes {
-    max-width: 100%;
+    max-width: 90vw;
     flex-wrap: wrap;
-  }
-
-  .view-toolbar {
-    top: 8px;
-    left: 8px;
-    right: 8px;
   }
 
   .storyboard {
@@ -1950,8 +2075,8 @@ button {
 /* Narrow windows and touch screens: every control is at least 44 px, big enough for a finger. */
 @media (max-width: 860px), (pointer: coarse) {
   .handle-mode,
-  .view-button,
-  .panel-tab,
+  .nav-icon,
+  .nav-mode,
   .example-chip,
   .primary-button,
   .secondary-button,
@@ -2000,7 +2125,7 @@ button {
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 3px;
   font: inherit;
   font-size: 14px;
   line-height: 1.45;
@@ -2059,7 +2184,7 @@ button {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 10;
-  border-radius: 8px;
+  border-radius: 3px;
   object-fit: cover;
   background: var(--bar);
 }
@@ -2112,10 +2237,11 @@ button {
 .board-select {
   flex: 1;
   min-width: 140px;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
+  padding: 6px 0;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
   font: inherit;
   color: var(--text);
 }
@@ -2123,11 +2249,12 @@ button {
 .board-name {
   width: 100%;
   margin-top: 8px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  padding: 6px 0;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .board-name:focus,
@@ -2158,9 +2285,11 @@ button {
   gap: 10px;
   max-width: calc(100% - 28px);
   padding: 6px 6px 6px 14px;
-  border-radius: 10px;
-  background: rgba(32, 34, 38, 0.88);
-  color: #f2f4f6;
+  border-radius: 3px;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--text);
   font-size: 14px;
   transform: translateX(-50%);
 }
@@ -2172,7 +2301,6 @@ button {
 }
 
 /* The clean view: only the world shows, for watching or recording it. */
-.app.clean-view .view-toolbar,
 .app.clean-view .view-hint,
 .app.clean-view .photo-banner,
 .app.clean-view .story-look-bar {

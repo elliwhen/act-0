@@ -17,6 +17,8 @@ const SIDES: StageArea['side'][] = ['right', 'center', 'left'];
 
 // Stage floors are plain matte black, like a painted theater deck.
 const STAGE_BLACK = '#1d1c1b';
+// The house floor around the stage: dark, as in a theater with the house lights down.
+const HOUSE_FLOOR = '#1c1b1a';
 
 function surface(color: string, roughness = 0.9) {
   return new THREE.MeshStandardMaterial({ color, roughness });
@@ -115,7 +117,7 @@ export function buildStage(stageType: StageType, dims: StageDims): { stage: THRE
   const houseSize = Math.max(30, Math.max(width, depth) * 3);
 
   if (stageType === 'endOn') {
-    const houseFloor = block(houseSize, 0.02, houseSize, surface('#e7e3dd'), 0, -0.01, 4);
+    const houseFloor = block(houseSize, 0.02, houseSize, surface(HOUSE_FLOOR), 0, -0.01, 4);
     const deck = block(width + 2, floorHeight, depth + 1.5, deckFaces(width + 2, depth + 1.5), 0, floorHeight / 2, -0.75);
     const wall = backWall('endOn', dims)!;
     const backWallMesh = block(wall.width, WALL_HEIGHT, WALL_THICKNESS, surface('#d9dde2'), 0, WALL_HEIGHT / 2, wall.z);
@@ -129,7 +131,7 @@ export function buildStage(stageType: StageType, dims: StageDims): { stage: THRE
     // An everyday room has no audience seating: the audience's seat is the open front.
     stage.add(buildRoom(dims, stageType === 'home' ? 'home' : 'hall'));
   } else if (stageType === 'arena') {
-    const houseFloor = block(houseSize, 0.02, houseSize, surface('#e7e3dd'), 0, -0.01, 0);
+    const houseFloor = block(houseSize, 0.02, houseSize, surface(HOUSE_FLOOR), 0, -0.01, 0);
     const actingFloor = block(width, 0.02, depth, deckFaces(width, depth), 0, 0.001, 0);
     stage.add(houseFloor, actingFloor);
     // One bank of seats on each side, all facing the middle.

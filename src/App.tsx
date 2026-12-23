@@ -1,6 +1,4 @@
 import {
-  type CSSProperties,
-  Fragment,
   type ReactNode,
   type SetStateAction,
   useEffect,
@@ -15,7 +13,6 @@ import { DrawingPad, type PaintedDrawing } from './components/DrawingPad';
 import { FacingField } from './components/FacingField';
 import { PaintField } from './components/PaintField';
 import { SavedSets, type ShareResult } from './components/SavedSets';
-import { PanelDock } from './components/PanelDock';
 import { SetHeader } from './components/SetHeader';
 import { StoryPanel } from './components/StoryPanel';
 import { Storyboard } from './components/Storyboard';
@@ -27,6 +24,8 @@ import { StageSizeFields } from './components/StageSizeFields';
 import { StageTypePicker } from './components/StageTypePicker';
 import { StageWords } from './components/StageWords';
 import { TurntablePanel } from './components/TurntablePanel';
+import TopNav from './components/TopNav';
+import { ExpandIcon, FrameIcon } from './components/icons';
 import { applyCommand, type CommandResult, facingDegrees, lockedMessage, setLabel } from './stage/actions';
 import { type Command, parseCommand } from './stage/commands';
 import { formatFootprint, isPaintable } from './stage/props';
@@ -94,19 +93,7 @@ import { FLY_KEYS } from './stage/personView';
 import { pasted } from './stage/clipboard';
 import { isPaintedBackdrop, PAINTED_BACKDROPS, paintedBackdropUrl } from './stage/paintedBackdrops';
 import { paragraphCommands, paragraphPrompt, readCommandsAnswer } from './stage/paragraph';
-import {
-  closed,
-  docked,
-  gridFor,
-  grown,
-  loadPanelLayout,
-  opened,
-  type PanelLayout,
-  type PanelTab,
-  resized,
-  savePanelLayout,
-  withTab,
-} from './stage/panelLayout';
+import { loadWorkspaceMode, saveWorkspaceMode, type WorkspaceMode } from './stage/workspaceMode';
 import { changed, redone, type History as SceneHistory, startHistory, undone } from './stage/history';
 import { cleanNotes, cleanTitle, datesLine, stamped } from './stage/setInfo';
 import {
@@ -157,14 +144,9 @@ const TURNTABLE_PHOTO_WIDTH = 640;
 // A bench found in the photo is guessed this many times as deep as it is tall, like a seat.
 const BENCH_DEPTH_PER_HEIGHT = 1.2;
 
-// The side panel's two tabs: building the set, used most, opens first; setting up the stage and
-// its pictures sits one click away.
-const PANEL_TABS: { tab: PanelTab; label: string }[] = [
-  { tab: 'build', label: 'Build' },
-  { tab: 'stage', label: 'Stage' },
-  { tab: 'pictures', label: 'Pictures' },
-  { tab: 'story', label: 'Story' },
-];
+// The parts of the floating columns, shown by mode: Build shows building and pictures, Stage the
+// stage's setup, Storyboard the story.
+type ColumnPart = 'build' | 'stage' | 'pictures' | 'story';
 
 // No selection, kept as one array so the 3D view doesn't redraw for a new empty one.
 const NO_SELECTION: string[] = [];
@@ -218,17 +200,17 @@ export default function App() {
   // Every change to the set goes through `stamped`, which keeps when it was started and last edited.
   const [history, setScene] = useReducer(nextScene, undefined, () => startHistory(stamped(undefined, loadScene())));
   const { scene } = history;
-  // The side panels: one or two, where each sits, how big, which tab it shows, and whether they
-  // show at all (remembered in this browser).
-  const [panels, setPanels] = useState<PanelLayout>(loadPanelLayout);
-  const changePanels = (next: PanelLayout) => {
-    setPanels(next);
-    savePanelLayout(next);
+  // Which mode the workspace shows (Build, Stage, or Storyboard), remembered in this browser.
+  const [mode, setMode] = useState<WorkspaceMode>(loadWorkspaceMode);
+  const changeMode = (next: WorkspaceMode) => {
+    setMode(next);
+    saveWorkspaceMode(next);
   };
+  // N tucks the floating controls away so only the stage and the top row show.
+  const [controlsHidden, setControlsHidden] = useState(false);
   // Clean view: only the world fills the screen (no panel, buttons, or name tags), for watching
   // or recording a walk-around. Esc brings everything back.
   const [cleanView, setCleanView] = useState(false);
-  const grid = gridFor(cleanView ? { ...panels, hidden: true } : panels);
   // What ⌘C copied (as it was then), and how many times it's been pasted since.
   const copied = useRef<{ props: Prop[]; pastes: number }>({ props: [], pastes: 0 });
   // The selected props: one prop, a whole group, or several picked with Shift-click.
@@ -355,7 +337,7 @@ export default function App() {
   // Counts requests for a person's view, so asking again faces their head straight ahead.
   const [viewAsked, setViewAsked] = useState(0);
   // The storyboard strip, and each camera's shot as a picture while it's open.
-  const [storyboardOpen, setStoryboardOpen] = useState(false);
+  const storyboardOpen = mode === 'storyboard';
   const [shots, setShots] = useState<Record<string, string>>({});
   // The Story tab: each set's storyboards (several stories told on the same set, kept in this
   // browser by set), their scenes as staged (rebuilt from their plans when needed), the scene
@@ -1270,7 +1252,6 @@ export default function App() {
   };
 
   const enterCleanView = () => {
-    setStoryboardOpen(false);
     setCleanView(true);
     // Full screen too, where the browser allows it; the clean view works without it.
     document.documentElement.requestFullscreen?.().catch(() => undefined);
@@ -1341,9 +1322,9 @@ export default function App() {
       if (viewer && FLY_KEYS[event.code]) {
         return;
       }
-      // N shows or hides the panel, as it does Blender's sidebar.
+      // N tucks the floating controls away or brings them back, as it does Blender's sidebar.
       if (letter === 'n' && !command && !event.altKey && !event.shiftKey) {
-        changePanels({ ...panels, hidden: !panels.hidden });
+        setControlsHidden(!controlsHidden);
         return;
       }
       // Blender's Alt-H (Option-H on a Mac) shows everything hidden, with or without a selection.
@@ -1392,8 +1373,8 @@ export default function App() {
     : undefined;
   const showingPhoto = scene.photo.active && photoStage !== null;
 
-  // What each tab of a panel shows; with two panels open, each shows one.
-  const tabContents: Record<PanelTab, ReactNode> = {
+  // What each part of the floating columns shows.
+  const columnParts: Record<ColumnPart, ReactNode> = {
     story: (
       <StoryPanel
         boards={storyboards.boards}
@@ -1510,18 +1491,6 @@ export default function App() {
     ),
     stage: (
       <>
-      <section>
-        <h2 className="section-bar">My sets</h2>
-        <SavedSets
-          sets={savedSets}
-          title={scene.title}
-          onNew={startNewSet}
-          onShare={shareSet}
-          onSave={saveSet}
-          onOpen={openSavedSet}
-          onDelete={deleteSavedSet}
-        />
-      </section>
 
       <section>
         <h2 className="section-bar">Stage</h2>
@@ -1660,11 +1629,40 @@ export default function App() {
     ),
   };
 
+  const savedSetsMenu = (
+    <SavedSets
+      sets={savedSets}
+      title={scene.title}
+      onNew={startNewSet}
+      onShare={shareSet}
+      onSave={saveSet}
+      onOpen={openSavedSet}
+      onDelete={deleteSavedSet}
+    />
+  );
+  const accountMenu = (
+    <div className="account-menu">
+      <p className="menu-title">Account</p>
+      <p className="menu-note">
+        ACT 0 doesn&rsquo;t have accounts yet. Your sets are saved in this browser, and you can share one with a link
+        from Saved sets.
+      </p>
+    </div>
+  );
+  const column =
+    mode === 'build' ? (
+      <>
+        {columnParts.build}
+        {columnParts.pictures}
+      </>
+    ) : mode === 'stage' ? (
+      columnParts.stage
+    ) : (
+      columnParts.story
+    );
+
   return (
-    <div
-      className={`app${panels.hidden || cleanView ? ' panels-hidden' : ''}${cleanView ? ' clean-view' : ''}`}
-      style={{ '--grid-columns': grid.columns, '--grid-rows': grid.rows, '--grid-areas': grid.areas } as CSSProperties}
-    >
+    <div className={`app mode-${mode}${cleanView ? ' clean-view' : ''}${controlsHidden ? ' controls-hidden' : ''}`}>
       <main className={`viewport${storyboardOpen ? ' has-storyboard' : ''}`}>
         <StageView
           pictureRef={pictureRef}
@@ -1721,7 +1719,7 @@ export default function App() {
             const prop = scene.props.find((candidate) => candidate.id === id);
             runPanelCommand(`aim ${prop ? propLabel(prop).toLowerCase() : 'camera'}`, { action: 'aim', id, ...change });
           }}
-          shotsWanted={storyboardOpen || shooting !== null}
+          shotsWanted={(storyboardOpen && !cleanView) || shooting !== null}
           onShots={takeShots}
           onMoveSet={(changes) =>
             runPanelCommand(`${handleMode} ${setLabel(scene, selectedProps).toLowerCase()}`, {
@@ -1740,72 +1738,80 @@ export default function App() {
             </button>
           </div>
         )}
-        <div className="view-toolbar">
-          {selectedProps.length > 0 && (
-            <HandleModeBar
-              mode={handleMode}
-              locked={selectedProps.some((prop) => prop.locked)}
-              isSet={selectedProps.length > 1}
-              groupAction={groupAction}
-              onChange={setHandleMode}
-              onToggleLock={() => runCommand(allLocked ? 'unlock them' : 'lock them')}
-              onGroup={() => runCommand(isWholeGroup ? 'ungroup them' : 'group them')}
-              onSeeView={
-                selectedProps.length === 1 &&
-                (selectedProps[0].kind === 'person' || selectedProps[0].kind === 'camera') &&
-                selectedProps[0] !== viewer
-                  ? () => runPanelCommand('see their view', { action: 'lookFrom', target: 'selected' })
-                  : undefined
-              }
-              seeViewLabel={selectedProps[0]?.kind === 'camera' ? 'Look through' : 'See their view'}
+        {!cleanView && (
+          <>
+            <div className="left-edge">
+              <SetHeader
+                title={scene.title}
+                notes={scene.notes}
+                dates={datesLine(scene)}
+                onRename={(text) => setScene((current) => ({ ...current, title: cleanTitle(text) }))}
+                onNotes={(text) => setScene((current) => ({ ...current, notes: cleanNotes(text) }))}
+              />
+              {!controlsHidden && mode !== 'stage' && (
+                <aside key={mode} className="float-column" aria-label={mode === 'build' ? 'Build' : 'Storyboard'}>
+                  {column}
+                </aside>
+              )}
+            </div>
+            <TopNav
+              canUndo={history.past.length > 0}
+              canRedo={history.future.length > 0}
+              onUndo={() => stepThroughHistory('undo')}
+              onRedo={() => stepThroughHistory('redo')}
+              mode={mode}
+              onMode={changeMode}
+              setsMenu={savedSetsMenu}
+              accountMenu={accountMenu}
             />
-          )}
-          <div className="view-buttons">
-            <button
-              type="button"
-              className={`view-button history-button${history.past.length === 0 ? ' is-idle' : ''}`}
-              aria-label="Undo"
-              title="Undo (⌘Z)"
-              onClick={() => stepThroughHistory('undo')}
-            >
-              ←
-            </button>
-            <button
-              type="button"
-              className={`view-button history-button${history.future.length === 0 ? ' is-idle' : ''}`}
-              aria-label="Redo"
-              title="Redo (⌘⇧Z)"
-              onClick={() => stepThroughHistory('redo')}
-            >
-              →
-            </button>
-            {panels.hidden && (
+            {!controlsHidden && mode === 'stage' && (
+              <aside key={mode} className="float-column right-edge" aria-label="Stage">
+                {column}
+              </aside>
+            )}
+            {selectedProps.length > 0 && !controlsHidden && (
+              <div className="selection-tools">
+                <HandleModeBar
+                  mode={handleMode}
+                  locked={selectedProps.some((prop) => prop.locked)}
+                  isSet={selectedProps.length > 1}
+                  groupAction={groupAction}
+                  onChange={setHandleMode}
+                  onToggleLock={() => runCommand(allLocked ? 'unlock them' : 'lock them')}
+                  onGroup={() => runCommand(isWholeGroup ? 'ungroup them' : 'group them')}
+                  onSeeView={
+                    selectedProps.length === 1 &&
+                    (selectedProps[0].kind === 'person' || selectedProps[0].kind === 'camera') &&
+                    selectedProps[0] !== viewer
+                      ? () => runPanelCommand('see their view', { action: 'lookFrom', target: 'selected' })
+                      : undefined
+                  }
+                  seeViewLabel={selectedProps[0]?.kind === 'camera' ? 'Look through' : 'See their view'}
+                />
+              </div>
+            )}
+            <div className="corner-tools">
+              {controlsHidden && (
+                <button type="button" className="corner-text" title="Show the controls (N)" onClick={() => setControlsHidden(false)}>
+                  Controls
+                </button>
+              )}
+              <button type="button" className="nav-icon" aria-label="Reset view" title="Reset view" onClick={backToAudience}>
+                <FrameIcon />
+              </button>
               <button
                 type="button"
-                className="view-button"
-                title="Show the panel (N)"
-                onClick={() => changePanels({ ...panels, hidden: false })}
+                className="nav-icon"
+                aria-label="Clean view"
+                title="Only your world, full screen (Esc to leave)"
+                onClick={enterCleanView}
               >
-                Panel
+                <ExpandIcon />
               </button>
-            )}
-            <button
-              type="button"
-              className={`view-button${storyboardOpen ? ' is-on' : ''}`}
-              aria-pressed={storyboardOpen}
-              onClick={() => setStoryboardOpen(!storyboardOpen)}
-            >
-              Storyboard
-            </button>
-            <button type="button" className="view-button" onClick={backToAudience}>
-              Reset view
-            </button>
-            <button type="button" className="view-button" title="Only your world, full screen (Esc to leave)" onClick={enterCleanView}>
-              Clean view
-            </button>
-          </div>
-        </div>
-        {storyboardOpen && (
+            </div>
+          </>
+        )}
+        {storyboardOpen && !cleanView && (
           <Storyboard
             frames={frames(scene)}
             shots={shots}
@@ -1814,7 +1820,7 @@ export default function App() {
             onCaption={(camera, text) =>
               runPanelCommand(`caption ${propLabel(camera).toLowerCase()}`, { action: 'caption', id: camera.id, text })
             }
-            onClose={() => setStoryboardOpen(false)}
+            onClose={() => changeMode('build')}
           />
         )}
         {viewer ? (
@@ -1844,71 +1850,6 @@ export default function App() {
         )}
       </main>
 
-      {!panels.hidden &&
-        !cleanView &&
-        panels.panels.map((pane, index) => (
-          <Fragment key={`panel ${index}`}>
-            <div
-              className="panel-splitter"
-              data-side={pane.side}
-              style={{ gridArea: `edge${index}` }}
-              role="separator"
-              aria-orientation={pane.side === 'bottom' ? 'horizontal' : 'vertical'}
-              aria-label="Drag to resize the panel"
-              tabIndex={0}
-              onPointerDown={(pointerEvent) => pointerEvent.currentTarget.setPointerCapture(pointerEvent.pointerId)}
-              onPointerMove={(pointerEvent) => {
-                if (pointerEvent.currentTarget.hasPointerCapture(pointerEvent.pointerId)) {
-                  const pointer = { x: pointerEvent.clientX, y: pointerEvent.clientY };
-                  setPanels(resized(panels, index, pointer, { width: window.innerWidth, height: window.innerHeight }));
-                }
-              }}
-              onPointerUp={() => savePanelLayout(panels)}
-              onKeyDown={(keyEvent) => {
-                // Arrow keys move the edge 20 pixels, for anyone not dragging.
-                const step = { ArrowLeft: -20, ArrowRight: 20, ArrowUp: -20, ArrowDown: 20 }[keyEvent.key];
-                if (step !== undefined) {
-                  keyEvent.preventDefault();
-                  const pixels = pane.side === 'left' ? step : -step;
-                  changePanels(grown(panels, index, pixels, { width: window.innerWidth, height: window.innerHeight }));
-                }
-              }}
-            />
-            <aside className="panel" style={{ gridArea: `panel${index}` }}>
-              <PanelDock
-                side={pane.side}
-                closes={panels.panels.length > 1}
-                onDock={(side) => changePanels(docked(panels, index, side))}
-                onOpen={panels.panels.length < 2 ? () => changePanels(opened(panels)) : undefined}
-                onClose={() => changePanels(closed(panels, index))}
-              />
-              {index === 0 && (
-                <SetHeader
-                  title={scene.title}
-                  notes={scene.notes}
-                  dates={datesLine(scene)}
-                  onRename={(text) => setScene((current) => ({ ...current, title: cleanTitle(text) }))}
-                  onNotes={(text) => setScene((current) => ({ ...current, notes: cleanNotes(text) }))}
-                />
-              )}
-              <div className="panel-tabs" role="tablist" aria-label="Panel">
-                {PANEL_TABS.map(({ tab, label }) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    role="tab"
-                    aria-selected={pane.tab === tab}
-                    className={`panel-tab${pane.tab === tab ? ' is-selected' : ''}`}
-                    onClick={() => changePanels(withTab(panels, index, tab))}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {tabContents[pane.tab]}
-            </aside>
-          </Fragment>
-        ))}
       {drawingPadOpen && (
         <DrawingPad
           // A fresh pad for each drawing, so one's paint never carries into another.

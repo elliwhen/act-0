@@ -13,7 +13,6 @@ import { DrawingPad, type PaintedDrawing } from './components/DrawingPad';
 import { FacingField } from './components/FacingField';
 import { PaintField } from './components/PaintField';
 import { SavedSets, type ShareResult } from './components/SavedSets';
-import { SetHeader } from './components/SetHeader';
 import { StoryPanel } from './components/StoryPanel';
 import { Storyboard } from './components/Storyboard';
 import { HandleModeBar } from './components/HandleModeBar';
@@ -93,9 +92,10 @@ import { FLY_KEYS } from './stage/personView';
 import { pasted } from './stage/clipboard';
 import { isPaintedBackdrop, PAINTED_BACKDROPS, paintedBackdropUrl } from './stage/paintedBackdrops';
 import { paragraphCommands, paragraphPrompt, readCommandsAnswer } from './stage/paragraph';
+import { type StageComponent, stageComponents } from './stage/stageComponents';
 import { loadWorkspaceMode, saveWorkspaceMode, type WorkspaceMode } from './stage/workspaceMode';
 import { changed, redone, type History as SceneHistory, startHistory, undone } from './stage/history';
-import { cleanNotes, cleanTitle, datesLine, stamped } from './stage/setInfo';
+import { stamped } from './stage/setInfo';
 import {
   activeBoard,
   changed as boardChanged,
@@ -144,9 +144,8 @@ const TURNTABLE_PHOTO_WIDTH = 640;
 // A bench found in the photo is guessed this many times as deep as it is tall, like a seat.
 const BENCH_DEPTH_PER_HEIGHT = 1.2;
 
-// The parts of the floating columns, shown by mode: Build shows building and pictures, Stage the
-// stage's setup, Storyboard the story.
-type ColumnPart = 'build' | 'stage' | 'pictures' | 'story';
+// What the Stage and Storyboard modes float over the stage. (Build mode has its own groups.)
+type ColumnPart = 'stage' | 'story';
 
 // No selection, kept as one array so the 3D view doesn't redraw for a new empty one.
 const NO_SELECTION: string[] = [];
@@ -162,6 +161,13 @@ function migratedStoryWork(setKey: string): Record<string, SetStoryboards> {
   }
   return {};
 }
+
+// How the stage's big components are named in Build mode.
+const COMPONENT_LABELS: Record<StageComponent | 'photo', string> = {
+  backdrop: 'Backdrop',
+  turntable: 'Turntable',
+  photo: 'From a stage photo',
+};
 
 // The walls a backdrop can hang on, as the wall buttons name them and in sentences.
 const WALL_LABELS: Record<WallSide, string> = { back: 'Back', left: 'Stage left', right: 'Stage right', front: 'Front' };
@@ -208,6 +214,8 @@ export default function App() {
   };
   // N tucks the floating controls away so only the stage and the top row show.
   const [controlsHidden, setControlsHidden] = useState(false);
+  // Which of the backdrop, turntable, or photo tools is open in Build mode.
+  const [openComponent, setOpenComponent] = useState<StageComponent | 'photo' | null>(null);
   // Clean view: only the world fills the screen (no panel, buttons, or name tags), for watching
   // or recording a walk-around. Esc brings everything back.
   const [cleanView, setCleanView] = useState(false);
@@ -1408,12 +1416,180 @@ export default function App() {
         onLook={lookAtStoryScene}
       />
     ),
-    build: (
+    stage: (
       <>
+
       <section>
-        <h2 className="section-bar">
-          On stage {scene.props.length > 0 && <span className="count">{scene.props.length}</span>}
-        </h2>
+        <h2 className="section-bar">Stage</h2>
+        <StageTypePicker chosen={scene.stageType} onChoose={(type) => setScene(changeStageType(scene, type))} />
+        <StageSizeFields
+          width={scene.stageWidth}
+          depth={scene.stageDepth}
+          onResize={(width, depth) =>
+            runPanelCommand(`stage size ${formatLength(width)} × ${formatLength(depth)}`, {
+              action: 'resizeStage',
+              width,
+              depth,
+            })
+          }
+        />
+        <label className="toggle">
+          <input type="checkbox" checked={showAreas} onChange={() => setShowAreas(!showAreas)} />
+          Show area lights (DSL, CS, MEZZ…)
+        </label>
+        <label className="toggle">
+          <input type="checkbox" checked={showAudience} onChange={() => setShowAudience(!showAudience)} />
+          Show audience seating
+        </label>
+        {showAudience && scene.stageType === 'endOn' && (
+          <label className="toggle toggle-nested">
+            <input type="checkbox" checked={showWalls} onChange={() => setShowWalls(!showWalls)} />
+            Show theater walls
+          </label>
+        )}
+        <label className="toggle">
+          <input type="checkbox" checked={showNames} onChange={() => setShowNames(!showNames)} />
+          Show names above pieces
+        </label>
+      </section>
+      </>
+    ),
+  };
+
+  // Build mode's floating groups. On stage: what's in the scene (props, then the backdrop and
+  // turntable once there). Add: what can go in. A component opened in one stays open when adding
+  // or removing it moves it to the other.
+  const { onStage: componentsOnStage, toAdd: componentsToAdd } = stageComponents(scene);
+  const componentControls: Record<StageComponent | 'photo', ReactNode> = {
+    backdrop: (
+      <div className="component-controls">
+        <p className="section-intro">
+          Hang a picture or video on any side of the stage, like a projected scene. Your props stay in front; on a side
+          with seats, it takes their place.
+        </p>
+        <div className="story-count" role="group" aria-label="Which wall">
+          {WALL_SIDES.map((side) => (
+            <button
+              key={side}
+              type="button"
+              className={`chip-button${backdropWall === side ? ' is-selected' : ''}${wallHasBackdrop(side) ? ' has-backdrop' : ''}`}
+              aria-pressed={backdropWall === side}
+              onClick={() => setBackdropWall(side)}
+            >
+              {WALL_LABELS[side]}
+            </button>
+          ))}
+        </div>
+        <ScreenPanel
+          wallName={WALL_NAMES[backdropWall]}
+          settings={wallSettings}
+          backdrops={shownBackdrops}
+          videoPaused={videoPaused}
+          onToggle={(visible) => changeWall({ visible })}
+          onFit={(fit) => changeWall({ fit })}
+          onAdd={addBackdrops}
+          onShow={(backdrop) => {
+            if (onProjectorWall) {
+              showBackdrop(backdrop);
+              return;
+            }
+            changeWall({ visible: true, backdropId: backdrop.id });
+            setVideoPaused(false);
+            note(`backdrop: ${backdrop.name}`, `"${backdrop.name}" is on ${WALL_NAMES[backdropWall]}.`);
+          }}
+          onRemove={removeBackdrop}
+          onTogglePlay={() => setVideoPaused(!videoPaused)}
+        />
+      </div>
+    ),
+    turntable: turntable ? (
+      <div className="component-controls">
+        <TurntablePanel
+          turntable={turntable}
+          spinning={spinStartedAt !== null}
+          onPlay={playTurntable}
+          onStop={stopTurntable}
+          onSpeed={setTurntableSpeed}
+          onRemove={() => setScene(({ turntable: _removed, ...rest }) => rest)}
+        />
+      </div>
+    ) : null,
+    photo: (
+      <div className="component-controls">
+        <PhotoPanel
+          hasPhoto={photoStage !== null}
+          photoUrl={photoStage?.url}
+          floorOutline={photoFloor?.outline}
+          pieces={photoPieces}
+          active={scene.photo.active}
+          name={scene.photo.name}
+          progress={photoProgress}
+          error={photoError}
+          stairs={scene.photo.stairs}
+          ladders={scene.photo.ladders}
+          pillars={scene.photo.pillars}
+          benches={scene.photo.benches}
+          lookingFor={lookingFor}
+          stairProgress={stairProgress}
+          stairError={stairError}
+          view={photoView}
+          onChangeView={(view) =>
+            rebuildPhoto(view === 'above' ? 'taken from above' : 'taken from the audience', { view })
+          }
+          topLevel={photoTopLevel}
+          onChangeTopLevel={(topLevel) => rebuildPhoto(`top level ${formatLength(topLevel)}`, { topLevel })}
+          onFindPieces={photoFloor ? findSetPieces : undefined}
+          turntableCircles={turntableCircles}
+          onFindTurntable={photoFloor && photoView === 'above' ? findTurntableInPhoto : undefined}
+          onPaintWall={
+            photoFloor && fromAudience && stageHasScreen(scene.stageType) ? paintWallFromPhoto : undefined
+          }
+          floorPainted={scene.photo.paintFloor ?? false}
+          onPaintFloor={
+            photoFloor
+              ? (paintFloor) => setScene((current) => ({ ...current, photo: { ...current.photo, paintFloor } }))
+              : undefined
+          }
+          onChoose={choosePhoto}
+          onToggle={(active) => setScene({ ...scene, photo: { ...scene.photo, active } })}
+          onRemove={removePhoto}
+        />
+      </div>
+    ),
+  };
+  const componentRow = (component: StageComponent | 'photo', where: 'onStage' | 'add') => {
+    // A turntable has nothing to choose first, so under Add it's a one-click add, never opened.
+    const addsAtOnce = where === 'add' && component === 'turntable';
+    const open = openComponent === component && !addsAtOnce;
+    const label = COMPONENT_LABELS[component];
+    return (
+      <li key={component} className={`component-row${open ? ' is-open' : ''}`}>
+        <button
+          type="button"
+          className="component-name"
+          aria-expanded={open}
+          onClick={() => {
+            if (addsAtOnce) {
+              setOpenComponent('turntable');
+              runCommand('add a turntable');
+              return;
+            }
+            setOpenComponent(open ? null : component);
+          }}
+        >
+          {where === 'add' && <span className="component-plus">+</span>}
+          {label}
+        </button>
+        {open && componentControls[component]}
+      </li>
+    );
+  };
+  const onStageGroup = (
+    <section className="float-group on-stage-group" aria-label="On stage">
+      <h2 className="section-bar">
+        On stage {scene.props.length > 0 && <span className="count">{scene.props.length}</span>}
+      </h2>
+      <div className="float-group-scroll">
         {selectedProps.length === 1 && (
           <p className="selected-note">
             Selected: <strong>{propLabel(firstSelected)}</strong>, {formatFootprint(firstSelected.size)},{' '}
@@ -1465,10 +1641,19 @@ export default function App() {
           onRun={runCommand}
           viewFrom={viewer?.id ?? null}
         />
-      </section>
-
-      <section>
-        <h2 className="section-bar">Add to stage</h2>
+        {componentsOnStage.length > 0 && (
+          <ul className="component-list">{componentsOnStage.map((component) => componentRow(component, 'onStage'))}</ul>
+        )}
+      </div>
+    </section>
+  );
+  const addGroup = (
+    <section className="float-group add-group" aria-label="Add to stage">
+      <h2 className="section-bar">Add to stage</h2>
+      <div className="float-group-scroll">
+        <ul className="component-list">
+          {[...componentsToAdd, 'photo' as const].map((component) => componentRow(component, 'add'))}
+        </ul>
         <AddToStage
             drawings={drawings}
             onRun={runCommand}
@@ -1477,157 +1662,22 @@ export default function App() {
             onRemoveDrawing={removeDrawing}
             onDraw={() => setDrawingPad('new')}
           />
-        <CommandBox
-              log={log}
-              onRun={runCommand}
-              unclear={unclear?.parts ?? null}
-              onCopyAskPrompt={copyAskPrompt}
-              onApplyAnswer={applyClaudeCommands}
-              onDismissUnclear={() => setUnclear(null)}
-            />
-        <StageWords />
-      </section>
-      </>
-    ),
-    stage: (
-      <>
-
-      <section>
-        <h2 className="section-bar">Stage</h2>
-        <StageTypePicker chosen={scene.stageType} onChoose={(type) => setScene(changeStageType(scene, type))} />
-        <StageSizeFields
-          width={scene.stageWidth}
-          depth={scene.stageDepth}
-          onResize={(width, depth) =>
-            runPanelCommand(`stage size ${formatLength(width)} × ${formatLength(depth)}`, {
-              action: 'resizeStage',
-              width,
-              depth,
-            })
-          }
-        />
-        <label className="toggle">
-          <input type="checkbox" checked={showAreas} onChange={() => setShowAreas(!showAreas)} />
-          Show area lights (DSL, CS, MEZZ…)
-        </label>
-        <label className="toggle">
-          <input type="checkbox" checked={showAudience} onChange={() => setShowAudience(!showAudience)} />
-          Show audience seating
-        </label>
-        {showAudience && scene.stageType === 'endOn' && (
-          <label className="toggle toggle-nested">
-            <input type="checkbox" checked={showWalls} onChange={() => setShowWalls(!showWalls)} />
-            Show theater walls
-          </label>
-        )}
-        <label className="toggle">
-          <input type="checkbox" checked={showNames} onChange={() => setShowNames(!showNames)} />
-          Show names above pieces
-        </label>
-      </section>
-      </>
-    ),
-    pictures: (
-      <>
-      <section>
-        <h2 className="section-bar">Backdrop</h2>
-        <p className="section-intro">
-          Hang a picture or video on any side of the stage, like a projected scene. Your props stay in front; on a side
-          with seats, it takes their place.
-        </p>
-        <div className="story-count" role="group" aria-label="Which wall">
-          {WALL_SIDES.map((side) => (
-            <button
-              key={side}
-              type="button"
-              className={`chip-button${backdropWall === side ? ' is-selected' : ''}${wallHasBackdrop(side) ? ' has-backdrop' : ''}`}
-              aria-pressed={backdropWall === side}
-              onClick={() => setBackdropWall(side)}
-            >
-              {WALL_LABELS[side]}
-            </button>
-          ))}
-        </div>
-        <ScreenPanel
-          wallName={WALL_NAMES[backdropWall]}
-          settings={wallSettings}
-          backdrops={shownBackdrops}
-          videoPaused={videoPaused}
-          onToggle={(visible) => changeWall({ visible })}
-          onFit={(fit) => changeWall({ fit })}
-          onAdd={addBackdrops}
-          onShow={(backdrop) => {
-            if (onProjectorWall) {
-              showBackdrop(backdrop);
-              return;
-            }
-            changeWall({ visible: true, backdropId: backdrop.id });
-            setVideoPaused(false);
-            note(`backdrop: ${backdrop.name}`, `"${backdrop.name}" is on ${WALL_NAMES[backdropWall]}.`);
-          }}
-          onRemove={removeBackdrop}
-          onTogglePlay={() => setVideoPaused(!videoPaused)}
-        />
-      </section>
-
-      <section>
-        <h2 className="section-bar">Build from a stage photo</h2>
-        <PhotoPanel
-          hasPhoto={photoStage !== null}
-          photoUrl={photoStage?.url}
-          floorOutline={photoFloor?.outline}
-          pieces={photoPieces}
-          active={scene.photo.active}
-          name={scene.photo.name}
-          progress={photoProgress}
-          error={photoError}
-          stairs={scene.photo.stairs}
-          ladders={scene.photo.ladders}
-          pillars={scene.photo.pillars}
-          benches={scene.photo.benches}
-          lookingFor={lookingFor}
-          stairProgress={stairProgress}
-          stairError={stairError}
-          view={photoView}
-          onChangeView={(view) =>
-            rebuildPhoto(view === 'above' ? 'taken from above' : 'taken from the audience', { view })
-          }
-          topLevel={photoTopLevel}
-          onChangeTopLevel={(topLevel) => rebuildPhoto(`top level ${formatLength(topLevel)}`, { topLevel })}
-          onFindPieces={photoFloor ? findSetPieces : undefined}
-          turntableCircles={turntableCircles}
-          onFindTurntable={photoFloor && photoView === 'above' ? findTurntableInPhoto : undefined}
-          onPaintWall={
-            photoFloor && fromAudience && stageHasScreen(scene.stageType) ? paintWallFromPhoto : undefined
-          }
-          floorPainted={scene.photo.paintFloor ?? false}
-          onPaintFloor={
-            photoFloor
-              ? (paintFloor) => setScene((current) => ({ ...current, photo: { ...current.photo, paintFloor } }))
-              : undefined
-          }
-          onChoose={choosePhoto}
-          onToggle={(active) => setScene({ ...scene, photo: { ...scene.photo, active } })}
-          onRemove={removePhoto}
-        />
-      </section>
-
-      {turntable && (
-        <section>
-          <h2 className="section-bar">Turntable</h2>
-          <TurntablePanel
-            turntable={turntable}
-            spinning={spinStartedAt !== null}
-            onPlay={playTurntable}
-            onStop={stopTurntable}
-            onSpeed={setTurntableSpeed}
-            onRemove={() => setScene(({ turntable: _removed, ...rest }) => rest)}
+      </div>
+    </section>
+  );
+  const commandGroup = (
+    <section className="float-group command-group" aria-label="Commands">
+      <CommandBox
+            log={log}
+            onRun={runCommand}
+            unclear={unclear?.parts ?? null}
+            onCopyAskPrompt={copyAskPrompt}
+            onApplyAnswer={applyClaudeCommands}
+            onDismissUnclear={() => setUnclear(null)}
           />
-        </section>
-      )}
-      </>
-    ),
-  };
+      <StageWords />
+    </section>
+  );
 
   const savedSetsMenu = (
     <SavedSets
@@ -1649,17 +1699,7 @@ export default function App() {
       </p>
     </div>
   );
-  const column =
-    mode === 'build' ? (
-      <>
-        {columnParts.build}
-        {columnParts.pictures}
-      </>
-    ) : mode === 'stage' ? (
-      columnParts.stage
-    ) : (
-      columnParts.story
-    );
+  const column = mode === 'stage' ? columnParts.stage : columnParts.story;
 
   return (
     <div className={`app mode-${mode}${cleanView ? ' clean-view' : ''}${controlsHidden ? ' controls-hidden' : ''}`}>
@@ -1740,20 +1780,18 @@ export default function App() {
         )}
         {!cleanView && (
           <>
-            <div className="left-edge">
-              <SetHeader
-                title={scene.title}
-                notes={scene.notes}
-                dates={datesLine(scene)}
-                onRename={(text) => setScene((current) => ({ ...current, title: cleanTitle(text) }))}
-                onNotes={(text) => setScene((current) => ({ ...current, notes: cleanNotes(text) }))}
-              />
-              {!controlsHidden && mode !== 'stage' && (
-                <aside key={mode} className="float-column" aria-label={mode === 'build' ? 'Build' : 'Storyboard'}>
-                  {column}
-                </aside>
-              )}
-            </div>
+            {!controlsHidden && mode === 'build' && (
+              <div key="build" className="build-groups">
+                {onStageGroup}
+                {addGroup}
+                {commandGroup}
+              </div>
+            )}
+            {!controlsHidden && mode === 'storyboard' && (
+              <aside key="storyboard" className="float-group story-group" aria-label="Storyboard">
+                <div className="float-group-scroll">{column}</div>
+              </aside>
+            )}
             <TopNav
               canUndo={history.past.length > 0}
               canRedo={history.future.length > 0}
@@ -1765,8 +1803,8 @@ export default function App() {
               accountMenu={accountMenu}
             />
             {!controlsHidden && mode === 'stage' && (
-              <aside key={mode} className="float-column right-edge" aria-label="Stage">
-                {column}
+              <aside key="stage" className="float-group stage-group" aria-label="Stage">
+                <div className="float-group-scroll">{column}</div>
               </aside>
             )}
             {selectedProps.length > 0 && !controlsHidden && (

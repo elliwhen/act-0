@@ -218,92 +218,125 @@ select option {
   line-height: 1.55;
 }
 
-/* The left edge: the set's name on top, then the mode's controls. A soft shade at the very edge
-   keeps the words readable over a bright stage without a box behind them. */
-.left-edge {
+/* Floating tool groups. Each is placed on its own over the full-bleed stage, with its own width
+   and spot; nothing reserves a strip of the screen. No box behind them: a soft shadow under the
+   words keeps them readable over a bright set. */
+.float-group {
   position: absolute;
-  top: 20px;
-  left: 28px;
-  bottom: 20px;
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  width: 300px;
-  pointer-events: none;
-}
-
-.left-edge > * {
-  pointer-events: auto;
-}
-
-.viewport::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  z-index: 1;
-  width: 420px;
-  background: linear-gradient(to right, var(--edge-shade), transparent);
-  pointer-events: none;
-  transition: opacity var(--scene) var(--ease);
-}
-
-.app.mode-stage .viewport::before {
-  inset: 0 0 0 auto;
-  background: linear-gradient(to left, var(--edge-shade), transparent);
-}
-
-.app.controls-hidden .viewport::before,
-.app.clean-view .viewport::before {
-  opacity: 0;
-}
-
-/* A mode's controls, floating in a column: no box, grouped by space and type. Its ends fade so
-   long lists scroll away softly. */
-.float-column {
-  flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 40px;
-  padding: 4px 8px 48px 0;
-  overflow-y: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 48px), transparent);
-}
-
-.float-column::-webkit-scrollbar {
-  display: none;
-}
-
-/* Each group in a column comes in a moment after the one above it. */
-.float-column > * {
+  text-shadow:
+    0 0 14px rgba(0, 0, 0, 0.85),
+    0 1px 2px rgba(0, 0, 0, 0.7);
   animation: float-in var(--scene) var(--ease) both;
 }
 
-.float-column > *:nth-child(2) {
-  animation-delay: 40ms;
+/* A group too long for its spot scrolls by itself, its ends fading out. */
+.float-group-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent, #000 10px, #000 calc(100% - 36px), transparent);
+  padding: 4px 6px 28px 0;
 }
 
-.float-column > *:nth-child(3) {
-  animation-delay: 80ms;
+.float-group-scroll::-webkit-scrollbar {
+  display: none;
 }
 
-.float-column > *:nth-child(n + 4) {
-  animation-delay: 120ms;
+/* Build mode: On stage high on the left; Add lower, set in from the edge and wider; the command
+   line low in the middle. Each comes in a beat after the last. */
+.on-stage-group {
+  top: 30px;
+  left: 40px;
+  width: 244px;
+  max-height: calc(52vh - 30px);
 }
 
-.app.mode-storyboard .left-edge {
-  bottom: 290px;
+.add-group {
+  left: 92px;
+  bottom: 60px;
+  width: 340px;
+  max-height: 38vh;
+  animation-delay: 70ms;
 }
 
-.right-edge {
-  position: absolute;
-  top: 76px;
-  right: 28px;
-  bottom: 20px;
-  z-index: 2;
+.command-group {
+  left: 50%;
+  bottom: 50px;
+  width: 400px;
+  margin-left: -200px;
+  animation-delay: 140ms;
+}
+
+.stage-group {
+  top: 84px;
+  right: 40px;
+  width: 280px;
+  max-height: calc(100vh - 150px);
+}
+
+.story-group {
+  top: 30px;
+  left: 40px;
   width: 300px;
+  bottom: 300px;
+}
+
+/* The backdrop, turntable and stage photo: a name under On stage or Add that opens its tools. */
+.component-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.component-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: left;
+}
+
+.component-name:hover,
+.component-row.is-open .component-name {
+  color: var(--text);
+}
+
+.component-plus {
+  color: var(--text-faint);
+  font-weight: 300;
+}
+
+/* Under Add they sit in one row of words, above the props; an opened one takes the full width. */
+.add-group .component-list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin: 0 0 14px;
+}
+
+.add-group .component-row.is-open {
+  flex-basis: 100%;
+}
+
+.component-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 6px 0 16px 1px;
+  padding-left: 14px;
+  box-shadow: inset 1px 0 0 var(--line);
+  animation: float-in var(--settle) var(--ease) both;
 }
 
 /* Bottom right: reset view and clean view. */
@@ -332,11 +365,11 @@ select option {
   color: var(--text);
 }
 
-/* Tools for what's selected, low in the middle of the stage. */
+/* Tools for what's selected, at the top in the middle. */
 .selection-tools {
   position: absolute;
   left: 50%;
-  bottom: 52px;
+  top: 24px;
   z-index: 2;
   transform: translateX(-50%);
 }
@@ -650,67 +683,6 @@ select option {
   font-size: 14px;
   animation: fade-in 200ms ease-out;
 }
-/* The set's name, dates, and notes in the top-left corner: plain text until clicked. */
-.set-header {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.set-title,
-.set-notes {
-  width: 100%;
-  margin: 0;
-  padding: 2px 0;
-  border: none;
-  border-bottom: 1px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
-  font-family: var(--font);
-  transition: border-color var(--quick) var(--ease);
-}
-
-.set-title {
-  font-size: 22px;
-  font-weight: 300;
-  letter-spacing: 0.01em;
-  line-height: 1.25;
-}
-
-.set-title::placeholder {
-  color: var(--text-faint);
-}
-
-.set-notes {
-  color: var(--text-muted);
-  font-size: 13px;
-  line-height: 1.5;
-  resize: none;
-}
-
-.set-notes::placeholder {
-  color: var(--text-faint);
-}
-
-.set-title:hover,
-.set-notes:hover {
-  border-bottom-color: var(--line);
-}
-
-.set-title:focus,
-.set-notes:focus {
-  outline: none;
-  border-bottom-color: var(--accent);
-}
-
-.set-dates {
-  margin: 0;
-  color: var(--text-faint);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-}
-
 /* A group's name: small, spaced capitals, dim, with no bar behind it. */
 .section-bar {
   display: flex;
@@ -1431,7 +1403,8 @@ select option {
 
 .selected-note {
   margin: 0 0 10px;
-  font-size: 14px;
+  font-size: 12px;
+  line-height: 1.5;
   color: var(--text-muted);
 }
 
@@ -1813,16 +1786,17 @@ select option {
 }
 
 .add-more {
-  margin: 8px 0 14px;
-  color: var(--text-muted);
-  font-size: 13px;
+  margin: 10px 0 0;
+  color: var(--text-faint);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
-/* One button per kind of prop, in as many columns as fit. */
+/* One button per kind of prop, as words in three columns. */
 .add-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px 22px;
 }
 
 .add-button {
@@ -1848,17 +1822,16 @@ select option {
 }
 
 .add-name {
-  font-size: 15px;
+  font-size: 13px;
 }
 
 .add-size {
-  color: var(--text-muted);
-  font-size: 12px;
+  color: var(--text-faint);
+  font-size: 11px;
 }
 
-.add-button.is-draw {
-  border-style: dashed;
-  border-color: var(--accent);
+.add-button.is-draw .add-name {
+  font-style: italic;
 }
 
 .add-drawing {
@@ -2040,11 +2013,34 @@ select option {
   }
 }
 
+/* Middling windows: the command line moves off-center so it never meets Add. */
+@media (max-width: 1240px) {
+  .command-group {
+    left: auto;
+    right: 84px;
+    width: 360px;
+    margin-left: 0;
+  }
+}
+
 /* Narrow windows: the columns slim down and the top row tightens. */
 @media (max-width: 860px) {
-  .left-edge,
-  .right-edge {
-    width: min(260px, 44vw);
+  .on-stage-group,
+  .story-group,
+  .stage-group {
+    width: min(240px, 42vw);
+  }
+
+  .add-group {
+    left: 40px;
+    width: min(300px, 60vw);
+  }
+
+  .command-group {
+    left: auto;
+    right: 20px;
+    width: min(340px, 48vw);
+    margin-left: 0;
   }
 
   .top-nav {

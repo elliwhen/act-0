@@ -5,11 +5,12 @@
 
 **A 3D stage in your browser for sketching set designs, in theater language.**
 
-![A Hamilton-style set built in ACT 0, seen from the back of the balcony: rows of seats, the balcony rail, and the lit stage with brick walls, wooden galleries, two staircases, and the cast](docs/house.jpg)
+![The ACT 0 workspace: a Hamilton-style set with brick walls, wooden galleries, two staircases, and the cast on a dark stage, with the list of pieces, the command line, and the Build, Stage, and Storyboard modes floating around it](docs/workspace.jpg)
 
 <p>
-  <img src="docs/orchestra.jpg" width="49%" alt="The same set from the orchestra seats">
-  <img src="docs/from-the-stage.jpg" width="49%" alt="Looking out from the stage at the orchestra, mezzanine, and box seats, with the area lights on">
+  <img src="docs/house.jpg" width="32.5%" alt="The same set from the back of the balcony, over rows of seats">
+  <img src="docs/orchestra.jpg" width="32.5%" alt="The same set from the orchestra seats">
+  <img src="docs/from-the-stage.jpg" width="32.5%" alt="Looking out from the stage at the orchestra, mezzanine, and box seats, with the area lights on">
 </p>
 
 Pick a stage, type stage directions, and the set builds itself. No install, no account, and your work stays in your browser.

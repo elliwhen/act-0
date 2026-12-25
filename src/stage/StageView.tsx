@@ -188,7 +188,7 @@ export interface ScreenMedia {
   url: string;
   kind: ScreenMediaKind;
   // Painted scenery (a brick wall, a garden) rather than a picture or video on an LED wall.
-  painted?: boolean;
+  painted: boolean;
 }
 
 // A backdrop on a side other than the projector's wall: its picture or video (none yet while
@@ -198,7 +198,7 @@ export interface SideMedia {
   url?: string;
   kind: ScreenMediaKind;
   fit: ScreenFit;
-  painted?: boolean;
+  painted: boolean;
 }
 
 // A camera's new aim (radians), and, if it flew or zoomed, its spot and lens height (meters) and
@@ -1157,6 +1157,7 @@ export function StageView({
   const screenFit = scene.screen.fit ?? 'whole';
   const mediaUrl = screenMedia?.url;
   const mediaKind = screenMedia?.kind;
+  const mediaPainted = screenMedia?.painted ?? false;
   useEffect(() => {
     const three = threeRef.current!;
     replaceChildren(three.screen, new THREE.Group());
@@ -1168,7 +1169,7 @@ export function StageView({
     panel.position.set(0, surface.y, surface.z);
     // replaceChildren moves a group's contents, so the panel goes in a group of its own.
     replaceChildren(three.screen, new THREE.Group().add(panel));
-    const media = mediaUrl && mediaKind ? { url: mediaUrl, kind: mediaKind } : null;
+    const media = mediaUrl && mediaKind ? { url: mediaUrl, kind: mediaKind, painted: mediaPainted } : null;
     const stop = hangMedia(panel, surface, media, screenFit, (video) => {
       videoRef.current = video;
     });
@@ -1176,7 +1177,7 @@ export function StageView({
       stop();
       videoRef.current = null;
     };
-  }, [screenVisible, screenFit, stageType, stageWidth, stageDepth, mediaUrl, mediaKind]);
+  }, [screenVisible, screenFit, stageType, stageWidth, stageDepth, mediaUrl, mediaKind, mediaPainted]);
 
   // Backdrops on the other sides, each a picture or video on a panel facing the stage; a side
   // with one has no audience seats (see the draw loop).

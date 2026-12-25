@@ -1223,6 +1223,15 @@ export function StageView({
     threeRef.current!.areaGuide.visible = showAreas && !photoShown;
   }, [showAreas, photoShown]);
 
+  // Backdrops hide together, and while a photo shows its own stage. They stay built, so showing
+  // them again is instant.
+  const backdropsShown = !scene.backdropsHidden && photoStage === null;
+  useEffect(() => {
+    const three = threeRef.current!;
+    three.screen.visible = backdropsShown;
+    three.sideScreens.visible = backdropsShown;
+  }, [backdropsShown]);
+
   // The photo stage: the photo pushed back by its depth, placed from the starting camera spot
   // so that from there it looks just like the photo. The built stage hides while it shows.
   const photoUrl = photoStage?.url;
@@ -1232,8 +1241,6 @@ export function StageView({
     replaceChildren(three.photo, new THREE.Group());
     const showingPhoto = photoUrl !== undefined && photoDepth !== undefined;
     three.environment.visible = !showingPhoto;
-    three.screen.visible = !showingPhoto;
-    three.sideScreens.visible = !showingPhoto;
     // Around a photo it's dark, like a theater, so the photo's edges don't meet a white page.
     three.world.userData.daylitBackground = new THREE.Color(showingPhoto ? PHOTO_SURROUNDINGS : STUDIO_BACKGROUND);
     three.world.background = three.world.userData.daylitBackground.clone();
@@ -1638,7 +1645,9 @@ function hangMedia(
 // warmth, brightness: the key light, the fill, the studio reflections, the exposure, and a room's
 // window daylight), and no audience seats on a side with a backdrop hung.
 function lit(three: Three, scene: Scene) {
-  const hung = sideBackdropSides(scene.stageType).filter((side) => scene.sideBackdrops?.[side] !== undefined);
+  const hung = sideBackdropSides(scene.stageType).filter(
+    (side) => !scene.backdropsHidden && scene.sideBackdrops?.[side] !== undefined,
+  );
   for (const bank of three.audience.children) {
     bank.visible = !hung.includes(bank.userData.side as WallSide);
   }

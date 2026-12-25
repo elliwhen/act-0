@@ -78,6 +78,8 @@ export interface Scene {
   screen: ScreenSettings;
   // Backdrops hung on other sides (see screen.ts): in an arena, in place of that side's seats.
   sideBackdrops?: SideBackdrops;
+  // Every backdrop, on any side, hidden for now; they stay hung, to show again.
+  backdropsHidden?: boolean;
   // A stage photo turned into 3D (the photo and its depth are stored separately, as files).
   photo: PhotoSettings;
   // A turntable in the floor, like Hamilton's, if there is one.
@@ -434,6 +436,7 @@ export function sceneFrom(saved: unknown): Scene {
     editedAt,
     lighting,
     sideBackdrops,
+    backdropsHidden,
   } =
     saved as Record<
     string,
@@ -456,6 +459,7 @@ export function sceneFrom(saved: unknown): Scene {
     ...(isDate(editedAt) ? { editedAt } : {}),
     ...(isLighting(lighting) ? { lighting } : {}),
     ...(isSideBackdrops(sideBackdrops) ? { sideBackdrops } : {}),
+    ...(backdropsHidden === true ? { backdropsHidden } : {}),
   });
 }
 

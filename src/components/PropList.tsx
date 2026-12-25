@@ -54,7 +54,7 @@ function sizeText(prop: Prop): string {
 export function PropList({ scene, dims, selection, onSelect, onRun, viewFrom }: PropListProps) {
   const [closed, setClosed] = useState(loadClosed);
   if (scene.props.length === 0) {
-    return <p className="empty-note">The stage is empty. Add something from Add to stage above, or with a command.</p>;
+    return <p className="empty-note">The stage is empty. Add something from Add to stage below, or with a command.</p>;
   }
   const toggleFolder = (key: string) => {
     const next = new Set(closed);

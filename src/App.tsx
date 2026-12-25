@@ -10,6 +10,7 @@ import {
 import { CutoutPicker } from './components/CutoutPicker';
 import { type CommandLogEntry, CommandBox } from './components/CommandBox';
 import { DrawingPad, type PaintedDrawing } from './components/DrawingPad';
+import { EyeIcon } from './components/EyeIcon';
 import { FacingField } from './components/FacingField';
 import { PaintField } from './components/PaintField';
 import { SavedSets, type ShareResult } from './components/SavedSets';
@@ -95,7 +96,8 @@ import { pasted } from './stage/clipboard';
 import { isPaintedBackdrop, PAINTED_BACKDROPS, paintedBackdropUrl } from './stage/paintedBackdrops';
 import { paragraphCommands, paragraphPrompt, readCommandsAnswer } from './stage/paragraph';
 import type { ScreenSide } from './stage/focusCamera';
-import { type StageComponent, stageComponents } from './stage/stageComponents';
+import { folderCommand } from './stage/outliner';
+import { backdropHung, type StageComponent, stageComponents } from './stage/stageComponents';
 import { loadWorkspaceMode, saveWorkspaceMode, type WorkspaceMode } from './stage/workspaceMode';
 import { changed, redone, type History as SceneHistory, startHistory, undone } from './stage/history';
 import { stamped } from './stage/setInfo';
@@ -540,10 +542,12 @@ export default function App() {
     : { visible: sideWall !== undefined, backdropId: sideWall?.backdropId, fit: sideWall?.fit };
   const wallHasBackdrop = (side: WallSide) =>
     side === 'back' && stageHasScreen(scene.stageType) ? scene.screen.visible : scene.sideBackdrops?.[side] !== undefined;
-  // Hangs, changes, or takes down the backdrop on the chosen wall.
+  // Hangs, changes, or takes down the backdrop on the chosen wall. Hanging one shows the backdrops
+  // if they were hidden, so it's never hung out of sight.
   const changeWall = (changes: { visible?: boolean; backdropId?: string; fit?: ScreenFit }) => {
+    const reveal = changes.visible ? { backdropsHidden: undefined } : {};
     if (onProjectorWall) {
-      setScene((current) => ({ ...current, screen: { ...current.screen, ...changes } }));
+      setScene((current) => ({ ...current, ...reveal, screen: { ...current.screen, ...changes } }));
       return;
     }
     setScene((current) => {
@@ -552,7 +556,7 @@ export default function App() {
         return { ...current, sideBackdrops: others };
       }
       const { visible: _visible, ...rest } = changes;
-      return { ...current, sideBackdrops: { ...others, [backdropWall]: { ...before, ...rest } } };
+      return { ...current, ...reveal, sideBackdrops: { ...others, [backdropWall]: { ...before, ...rest } } };
     });
   };
 
@@ -706,7 +710,7 @@ export default function App() {
     }
     const library = [...backdrops, ...added];
     setBackdrops(library);
-    setScene((current) => ({ ...current, screen: showingBackdrop(current.screen, last.id) }));
+    setScene((current) => ({ ...current, backdropsHidden: undefined, screen: showingBackdrop(current.screen, last.id) }));
     setVideoPaused(false);
     const names = added.map((backdrop) => `"${backdrop.name}"`).join(', ');
     try {
@@ -722,7 +726,7 @@ export default function App() {
   };
 
   const showBackdrop = (backdrop: Backdrop) => {
-    setScene({ ...scene, screen: showingBackdrop(scene.screen, backdrop.id) });
+    setScene({ ...scene, backdropsHidden: undefined, screen: showingBackdrop(scene.screen, backdrop.id) });
     setVideoPaused(false);
     note(`backdrop: ${backdrop.name}`, `"${backdrop.name}" is on the back wall.`);
   };
@@ -1401,7 +1405,7 @@ export default function App() {
       // The code, not the key, since Option-H types a "˙".
       if (event.code === 'KeyH' && event.altKey && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
-        if (scene.props.some((prop) => prop.hidden)) {
+        if (scene.backdropsHidden || scene.props.some((prop) => prop.hidden)) {
           runCommand('show everything');
         }
         return;
@@ -1442,6 +1446,10 @@ export default function App() {
     ? firstSelected?.color
     : undefined;
   const showingPhoto = scene.photo.active && photoStage !== null;
+  // For hiding all the backdrops, or everyone, at once.
+  const hasBackdrops = backdropHung(scene);
+  const backdropsCommand = scene.backdropsHidden ? 'show all backdrops' : 'hide all backdrops';
+  const people = scene.props.filter((prop) => prop.kind === 'person');
 
   // What each part of the floating columns shows.
   const columnParts: Record<ColumnPart, ReactNode> = {
@@ -1512,6 +1520,28 @@ export default function App() {
         <label className="toggle">
           <input type="checkbox" checked={showNames} onChange={() => setShowNames(!showNames)} />
           Show names above pieces
+        </label>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={hasBackdrops && !scene.backdropsHidden}
+            disabled={!hasBackdrops}
+            onChange={() => runCommand(backdropsCommand)}
+          />
+          Show backdrops
+        </label>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={people.some((person) => !person.hidden)}
+            disabled={people.length === 0}
+            onChange={() => {
+              runCommand(folderCommand('person', people.some((person) => !person.hidden) ? 'hide' : 'show'));
+              // Showing everyone would also select them all; here it's only about seeing them.
+              setSelection(NO_SELECTION);
+            }}
+          />
+          Show people
         </label>
       </section>
       </>
@@ -1636,7 +1666,10 @@ export default function App() {
     const open = openComponent === component && !addsAtOnce;
     const label = COMPONENT_LABELS[component];
     return (
-      <li key={component} className={`component-row${open ? ' is-open' : ''}`}>
+      <li
+        key={component}
+        className={`component-row${open ? ' is-open' : ''}${component === 'backdrop' && scene.backdropsHidden ? ' is-hidden' : ''}`}
+      >
         <button
           type="button"
           className="component-name"
@@ -1653,6 +1686,18 @@ export default function App() {
           {where === 'add' && <span className="component-plus">+</span>}
           {label}
         </button>
+        {where === 'onStage' && component === 'backdrop' && (
+          <button
+            type="button"
+            className={`row-button eye-button${scene.backdropsHidden ? ' is-off' : ''}`}
+            aria-label={`${scene.backdropsHidden ? 'Show' : 'Hide'} all backdrops`}
+            aria-pressed={scene.backdropsHidden ?? false}
+            title={scene.backdropsHidden ? 'Show all backdrops' : 'Hide all backdrops'}
+            onClick={() => runCommand(backdropsCommand)}
+          >
+            <EyeIcon hidden={scene.backdropsHidden ?? false} />
+          </button>
+        )}
         {open && componentControls[component]}
       </li>
     );

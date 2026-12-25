@@ -337,6 +337,26 @@ select option {
   color: var(--text);
 }
 
+.on-stage-group .component-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* In line with the eyes of the pieces above, which have a padlock and a remove button after. */
+.on-stage-group .component-row .eye-button {
+  margin-right: 56px;
+}
+
+.on-stage-group .component-controls {
+  flex-basis: 100%;
+}
+
+.component-row.is-hidden .component-name {
+  opacity: 0.6;
+}
+
 .component-plus {
   color: var(--text-faint);
   font-weight: 300;
@@ -1677,6 +1697,7 @@ select option {
 }
 
 .prop-row:hover .eye-button,
+.component-row:hover .eye-button,
 .eye-button.is-off {
   opacity: 1;
 }

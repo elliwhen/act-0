@@ -1,6 +1,7 @@
 // Carrying out commands: each one takes the scene and what's selected, and returns the
 // changed scene, a reply to show, and what to select next.
 
+import { backdropHung } from './stageComponents';
 import { HELP_TEXT, type Command, type Target } from './commands';
 import { areaName, areaPosition, CENTER_STAGE, nearestArea, type StageArea } from './directions';
 import { describeLighting, USUAL_LIGHTING } from './lighting';
@@ -655,7 +656,23 @@ export function applyCommand(
       };
     }
 
+    case 'hideBackdrops': {
+      if (!backdropHung(scene)) {
+        return fail('There are no backdrops on stage. Add one with + Backdrop.');
+      }
+      return {
+        scene: { ...scene, backdropsHidden: command.hidden || undefined },
+        message: command.hidden ? 'Hid the backdrops. They stay hung: "show backdrops" brings them back.' : 'Showing the backdrops.',
+        selection,
+      };
+    }
+
     case 'hide': {
+      // Showing everything brings the backdrops back too.
+      if (command.target === 'all' && !command.hidden && scene.backdropsHidden) {
+        const shown = applyCommand({ ...scene, backdropsHidden: undefined }, command, selection, makeId);
+        return shown.isError ? { ...shown, message: 'Showing the backdrops.', isError: false } : shown;
+      }
       const found = command.target === 'all' ? scene.props : resolveSet(scene, command.target, selection);
       if ('error' in found) {
         return fail(found.error);

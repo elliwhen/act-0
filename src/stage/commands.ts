@@ -36,6 +36,7 @@ export type Command =
   | { action: 'turntable'; add: boolean }
   // Hiding pieces from view, or showing them again: some, or everything.
   | { action: 'hide'; target: Target | 'all'; hidden: boolean }
+  | { action: 'hideBackdrops'; hidden: boolean }
   // A camera aimed by dragging the view through it (its turn and tilt, in radians), and flown
   // or zoomed: its new spot and lens height (meters), and its field of view (degrees).
   | {
@@ -181,12 +182,18 @@ function parseCorrected(text: string, input: string): ParseResult {
     return parseRename(text, input);
   }
 
-  // "hide the cameras", "show everything", "unhide Frame 3".
+  // "hide the cameras", "show everything", "unhide Frame 3", "hide all backdrops", "hide everyone".
   const hide = /^(hide|show|unhide) (.+)$/.exec(text);
   if (hide) {
     const hidden = hide[1] === 'hide';
     if (/^(everything|all|all props|the stage|it all|them all)$/.test(hide[2])) {
       return { command: { action: 'hide', target: 'all', hidden } };
+    }
+    if (/^(?:all )?(?:of )?(?:the )?(?:backdrops?|backgrounds?)$/.test(hide[2])) {
+      return { command: { action: 'hideBackdrops', hidden } };
+    }
+    if (/^(?:all )?(?:of )?(?:the )?(?:people|ppl|everyone|everybody|actors)$/.test(hide[2])) {
+      return { command: { action: 'hide', target: { kind: 'person', all: true }, hidden } };
     }
     const found = parseTarget(hide[2]);
     return 'error' in found ? found : { command: { action: 'hide', target: found.target, hidden } };

@@ -28,6 +28,7 @@ import { TurntablePanel } from './components/TurntablePanel';
 import TopNav from './components/TopNav';
 import { ExpandIcon, FrameIcon, HelpIcon } from './components/icons';
 import { useChoreography } from './hooks/useChoreography';
+import { useSpatial } from './hooks/useSpatial';
 import { CHOREOGRAPHY_LEAVE_MS, usePresence } from './hooks/usePresence';
 import { applyCommand, type CommandResult, facingDegrees, lockedMessage, setLabel } from './stage/actions';
 import { type Command, parseCommand } from './stage/commands';
@@ -97,8 +98,9 @@ import { pasted } from './stage/clipboard';
 import { isPaintedBackdrop, PAINTED_BACKDROPS, paintedBackdropUrl } from './stage/paintedBackdrops';
 import { paragraphCommands, paragraphPrompt, readCommandsAnswer } from './stage/paragraph';
 import type { ScreenSide } from './stage/focusCamera';
-import { type Opening, openingFor, rememberOpening } from './stage/opening';
+import { BLACKOUT_MS, type Opening, openingFor, rememberOpening } from './stage/opening';
 import { folderCommand } from './stage/outliner';
+import type { StageType } from './stage/stageTypes';
 import { backdropHung, type StageComponent, stageComponents } from './stage/stageComponents';
 import { loadWorkspaceMode, saveWorkspaceMode, type WorkspaceMode } from './stage/workspaceMode';
 import { changed, redone, type History as SceneHistory, startHistory, undone } from './stage/history';
@@ -313,6 +315,29 @@ export default function App() {
       window.clearTimeout(end);
     };
   }, [opening]);
+  // Changing the kind of stage is a scene change: the lights go out, the stage is swapped in the
+  // dark, and they come up on the new one. This is the one on its way, while the lights go out.
+  const [nextStage, setNextStage] = useState<StageType | null>(null);
+  useEffect(() => {
+    if (nextStage === null) {
+      return;
+    }
+    const swap = window.setTimeout(() => {
+      setScene((current) => changeStageType(current, nextStage));
+      setNextStage(null);
+    }, BLACKOUT_MS + 60);
+    return () => window.clearTimeout(swap);
+  }, [nextStage]);
+  const changeStage = (type: StageType) => {
+    if (type === (nextStage ?? scene.stageType)) {
+      return;
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setScene((current) => changeStageType(current, type));
+      return;
+    }
+    setNextStage(type);
+  };
   // Skipping goes straight to the title burning out and the lights coming up.
   const skipOpening = () => {
     if (opening && houseDark) {
@@ -1539,7 +1564,7 @@ export default function App() {
 
       <section>
         <h2 className="section-bar">Stage</h2>
-        <StageTypePicker chosen={scene.stageType} onChoose={(type) => setScene(changeStageType(scene, type))} />
+        <StageTypePicker chosen={nextStage ?? scene.stageType} onChoose={changeStage} />
         <StageSizeFields
           width={scene.stageWidth}
           depth={scene.stageDepth}
@@ -1863,14 +1888,18 @@ export default function App() {
   const stripShown = usePresence(storyboardOpen && !cleanView);
   const selectionShown = usePresence(shown && selectedProps.length > 0);
   const helpShown = usePresence(helpOpen && !cleanView, CHOREOGRAPHY_LEAVE_MS);
+  // The floating controls stand in the stage's space rather than flat on the screen.
+  const spaceRef = useRef<HTMLElement>(null);
+  useSpatial(spaceRef);
   const leaving = (presence: { leaving: boolean }) => (presence.leaving ? ' is-leaving' : '');
 
   return (
     <div className={`app mode-${mode}${cleanView ? ' clean-view' : ''}${controlsHidden ? ' controls-hidden' : ''}`}>
-      <main className={`viewport${storyboardOpen ? ' has-storyboard' : ''}`}>
+      <main ref={spaceRef} className={`viewport${storyboardOpen ? ' has-storyboard' : ''}`}>
         <StageView
           pictureRef={pictureRef}
           opening={opening}
+          blackout={nextStage !== null}
           focused={stageFocused}
           controlsZone={
             shown && viewer === undefined && shotScene === null && !showingPhoto

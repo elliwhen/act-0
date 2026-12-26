@@ -11,6 +11,7 @@ export const CHOREOGRAPHED = [
   '.component-row',
   '.command-box',
   '.stage-types > *',
+  '.stage-type-about',
   '.stage-size',
   '.toggle',
   '.story-panel > *',

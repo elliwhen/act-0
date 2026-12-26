@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { STAGE_LAYOUTS, STAGE_TYPES, type StageType } from '../stage/stageTypes';
 
 interface StageTypePickerProps {
@@ -5,26 +6,34 @@ interface StageTypePickerProps {
   onChoose: (type: StageType) => void;
 }
 
-// The stage types as cards, each with a bird's-eye picture of where the stage and the
-// audience are, so someone new to theater words can choose by looking.
+// The stage types in a row, each with a bird's-eye picture of where the stage and the audience
+// are, so someone new to theater words can choose by looking. One line below says what the chosen
+// one is, or the one being pointed at.
 export function StageTypePicker({ chosen, onChoose }: StageTypePickerProps) {
+  const [pointedAt, setPointedAt] = useState<StageType | null>(null);
   return (
-    <div className="stage-types" role="radiogroup" aria-label="Stage type">
-      {STAGE_TYPES.map((type) => (
-        <button
-          key={type}
-          type="button"
-          role="radio"
-          aria-checked={chosen === type}
-          className={`stage-type${chosen === type ? ' is-selected' : ''}`}
-          onClick={() => onChoose(type)}
-        >
-          <StageTypeMap type={type} />
-          <span className="stage-type-name">{STAGE_LAYOUTS[type].label}</span>
-          <span className="stage-type-about">{STAGE_LAYOUTS[type].description}</span>
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="stage-types" role="radiogroup" aria-label="Stage type">
+        {STAGE_TYPES.map((type) => (
+          <button
+            key={type}
+            type="button"
+            role="radio"
+            aria-checked={chosen === type}
+            className={`stage-type${chosen === type ? ' is-selected' : ''}`}
+            onClick={() => onChoose(type)}
+            onPointerEnter={() => setPointedAt(type)}
+            onPointerLeave={() => setPointedAt(null)}
+            onFocus={() => setPointedAt(type)}
+            onBlur={() => setPointedAt(null)}
+          >
+            <StageTypeMap type={type} />
+            <span className="stage-type-name">{STAGE_LAYOUTS[type].label}</span>
+          </button>
+        ))}
+      </div>
+      <p className="stage-type-about">{STAGE_LAYOUTS[pointedAt ?? chosen].description}</p>
+    </>
   );
 }
 

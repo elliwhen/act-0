@@ -31,8 +31,7 @@ export function Storyboard({ frames, shots, viewFrom, onLook, onCaption, onClose
       </header>
       {frames.length === 0 ? (
         <p className="storyboard-empty">
-          No cameras yet. Each camera is a frame: add one with &ldquo;add a camera named Frame 1&rdquo;, or the Camera
-          button in Add to stage.
+          No cameras yet. Each camera is a frame: add one with &ldquo;add a camera named Frame 1&rdquo;, under Build.
         </p>
       ) : (
         <ol className="storyboard-frames">

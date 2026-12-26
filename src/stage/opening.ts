@@ -2,6 +2,11 @@
 // burning on an empty stage), the title shows and burns out, then the stage lights rise and the
 // controls come in. The timing lives here; the 3D view reads the light levels each frame, the page the phases.
 
+// A scene change, later on: how long the stage lights take to go out, and to come up on the new
+// stage (milliseconds).
+export const BLACKOUT_MS = 420;
+export const LIGHTS_UP_MS = 1100;
+
 export interface OpeningTimes {
   // When each part starts, in milliseconds from the first frame, and when it's all over.
   ghost: number;

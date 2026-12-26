@@ -7,7 +7,7 @@ import { buildAreaGuide, buildStage } from './buildStage';
 import { BULB_HEIGHT, type GhostLight, ghostLight } from './ghostLight';
 import { type LightTitle, lightTitle } from './lightTitle';
 import { ledWall } from './ledWall';
-import { type Opening, openingLevels } from './opening';
+import { BLACKOUT_MS, LIGHTS_UP_MS, type Opening, openingLevels } from './opening';
 import { backdropHung } from './stageComponents';
 import {
   type CameraPose,
@@ -239,6 +239,8 @@ interface StageViewProps {
   scene: Scene;
   // The opening while it plays: the lights follow it, and the camera waits low in the house.
   opening: Opening | null;
+  // The stage lights are taken down, for a scene change in the dark; they rise again once it's off.
+  blackout: boolean;
   // Every editing control is put away: the camera glides in until the set fills the window, and
   // name tags fade.
   focused: boolean;
@@ -362,6 +364,7 @@ export function StageView({
   onMoveSet,
   pictureRef,
   opening,
+  blackout,
   focused,
   controlsZone,
   freeSideRef,
@@ -382,7 +385,8 @@ export function StageView({
   const viewFromRef = useRef(viewFrom);
   const showNamesRef = useRef(showNames);
   const openingRef = useRef(opening);
-  const moodRef = useRef<Mood>({ emptiness: 0, lastFrame: 0, screensDimmed: false, title: 0 });
+  const blackoutRef = useRef(blackout);
+  const moodRef = useRef<Mood>({ emptiness: 0, lastFrame: 0, screensDimmed: false, title: 0, house: 1 });
   // The focused view: whether it's on, the glide under way, and how visible the name tags are (1
   // shown, 0 faded out).
   const focusRef = useRef<FocusState>({ focused: false, glide: null, labels: 1, lastFrame: 0 });
@@ -399,6 +403,9 @@ export function StageView({
   useEffect(() => {
     openingRef.current = opening;
   }, [opening]);
+  useEffect(() => {
+    blackoutRef.current = blackout;
+  }, [blackout]);
   useEffect(() => {
     sceneRef.current = scene;
     onSelectRef.current = onSelect;
@@ -972,7 +979,7 @@ export function StageView({
         spin(spinning, (Date.now() - startedAt) / 1000);
       }
       const now = performance.now();
-      setMood(threeRef.current!, sceneRef.current, openingRef.current, moodRef.current, now);
+      setMood(threeRef.current!, sceneRef.current, openingRef.current, blackoutRef.current, moodRef.current, now);
       const focus = focusRef.current;
       const glide = focus.glide;
       if (glide && !seeThroughEyes()) {
@@ -987,7 +994,7 @@ export function StageView({
       } else if (!seeThroughEyes()) {
         controls.update();
       }
-      fadeNameTags(props, focus, now);
+      fadeNameTags(props, focus, blackoutRef.current, now);
       showTitle(threeRef.current!, openingRef.current, moodRef.current, now);
       renderer.render(world, camera);
     });
@@ -1155,49 +1162,6 @@ export function StageView({
     three.controls.target.copy(start.target);
     focusRef.current.glide = { start, end, startedAt: performance.now(), duration: OPENING_DRIFT_MS };
   }, [opens, stageType, stageWidth, stageDepth]);
-
-  const zoneSide = controlsZone?.side;
-  const zoneShare = controlsZone?.share;
-  // Glide only when the focus or the controls' place changes; the view the page opens with is
-  // left alone (the set isn't built yet to measure).
-  const framing = `${focused} ${zoneSide} ${zoneShare}`;
-  const lastFraming = useRef(framing);
-  useEffect(() => {
-    const three = threeRef.current!;
-    const focus = focusRef.current;
-    focus.focused = focused;
-    if (framing === lastFraming.current) {
-      return;
-    }
-    lastFraming.current = framing;
-    if (!focused && (zoneSide === undefined || zoneShare === undefined)) {
-      return;
-    }
-    // Let go of any leftover orbit drift, so it doesn't pull against the glide.
-    three.controls.enableDamping = false;
-    three.controls.update();
-    three.controls.enableDamping = true;
-    const current: CameraPose = { position: three.camera.position.clone(), target: three.controls.target.clone() };
-    const dims = stageDims({ stageType, stageWidth, stageDepth });
-    const points = setPoints(three, dims);
-    // Out of the opening, it rises to the usual view of the stage rather than staying in the house.
-    const arriving = wasOpening.current;
-    wasOpening.current = false;
-    const from = arriving ? audienceView(dims) : current;
-    // On a narrow screen the controls leave no room beside them, so the stage stays behind them.
-    const end = focused
-      ? focusPose(three.camera, from, points)
-      : zoneShare! > MOST_CONTROLS_SHARE
-        ? from
-        : clearPose(three.camera, from, points, { side: zoneSide!, share: zoneShare! });
-    if (end.position.distanceTo(current.position) < 1e-3 && end.target.distanceTo(current.target) < 1e-3) {
-      focus.glide = null;
-      return;
-    }
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const duration = reduced ? 0 : arriving ? ARRIVAL_MS : GLIDE_MS;
-    focus.glide = { start: current, end, startedAt: performance.now(), duration };
-  }, [framing, focused, zoneSide, zoneShare, stageType, stageWidth, stageDepth]);
 
   // The Reset view button: act only when its count changes, not when the stage changes (the
   // effect above already resets the camera then).
@@ -1447,6 +1411,50 @@ export function StageView({
       three.handles.attach(target);
     }
   }, [scene, selection, showingPhoto, drawingUrls]);
+
+  // After the pieces are in their places above, so what's framed is where they are now.
+  const zoneSide = controlsZone?.side;
+  const zoneShare = controlsZone?.share;
+  // Glide only when the focus, the controls' place, or the kind of stage changes; the view the page opens with is
+  // left alone (the set isn't built yet to measure).
+  const framing = `${focused} ${zoneSide} ${zoneShare} ${stageType}`;
+  const lastFraming = useRef(framing);
+  useEffect(() => {
+    const three = threeRef.current!;
+    const focus = focusRef.current;
+    focus.focused = focused;
+    if (framing === lastFraming.current) {
+      return;
+    }
+    lastFraming.current = framing;
+    if (!focused && (zoneSide === undefined || zoneShare === undefined)) {
+      return;
+    }
+    // Let go of any leftover orbit drift, so it doesn't pull against the glide.
+    three.controls.enableDamping = false;
+    three.controls.update();
+    three.controls.enableDamping = true;
+    const current: CameraPose = { position: three.camera.position.clone(), target: three.controls.target.clone() };
+    const dims = stageDims({ stageType, stageWidth, stageDepth });
+    const points = setPoints(three, dims);
+    // Out of the opening, it rises to the usual view of the stage rather than staying in the house.
+    const arriving = wasOpening.current;
+    wasOpening.current = false;
+    const from = arriving ? audienceView(dims) : current;
+    // On a narrow screen the controls leave no room beside them, so the stage stays behind them.
+    const end = focused
+      ? focusPose(three.camera, from, points)
+      : zoneShare! > MOST_CONTROLS_SHARE
+        ? from
+        : clearPose(three.camera, from, points, { side: zoneSide!, share: zoneShare! });
+    if (end.position.distanceTo(current.position) < 1e-3 && end.target.distanceTo(current.target) < 1e-3) {
+      focus.glide = null;
+      return;
+    }
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const duration = reduced ? 0 : arriving ? ARRIVAL_MS : GLIDE_MS;
+    focus.glide = { start: current, end, startedAt: performance.now(), duration };
+  }, [framing, focused, zoneSide, zoneShare, stageType, stageWidth, stageDepth]);
 
   // Which handles show: floor arrows to move, a single upright ring to spin, boxes to resize.
   // A set can be moved and turned but not resized, so it never gets resize handles.
@@ -1763,16 +1771,30 @@ interface Mood {
   screensDimmed: boolean;
   // How bright the opening's title was in the last frame.
   title: number;
+  // How far up the stage lights are, from 0 in a blackout to 1.
+  house: number;
 }
 
 // The light beyond the set's own look, set after it each frame: the opening's blackout and rise,
 // and an empty theater's ghost light and pool of light. An everyday room has neither.
-function setMood(three: Three, scene: Scene, opening: Opening | null, mood: Mood, now: number) {
-  const { ghost, stage } = opening ? openingLevels(opening, now) : { ghost: 1, stage: 1 };
+function setMood(
+  three: Three,
+  scene: Scene,
+  opening: Opening | null,
+  blackout: boolean,
+  mood: Mood,
+  now: number,
+) {
+  const opened = opening ? openingLevels(opening, now) : { ghost: 1, stage: 1 };
+  // Building a new stage can hold up a frame; counting it as a short one keeps the rise smooth.
+  const passed = mood.lastFrame === 0 ? 0 : Math.min(50, now - mood.lastFrame);
+  mood.house = blackout ? Math.max(0, mood.house - passed / BLACKOUT_MS) : Math.min(1, mood.house + passed / LIGHTS_UP_MS);
+  const house = THREE.MathUtils.smoothstep(mood.house, 0, 1);
+  const stage = opened.stage * house;
   const isTheater = scene.stageType !== 'room' && scene.stageType !== 'home';
   const isEmpty = isTheater && scene.props.length === 0 && (scene.backdropsHidden || !backdropHung(scene)) && !three.photo.children.length;
-  // On the very first frame it's already whichever it is.
-  const step = mood.lastFrame === 0 ? 1 : (now - mood.lastFrame) / MOOD_MS;
+  // On the very first frame, or in the dark, it's already whichever it is.
+  const step = mood.lastFrame === 0 || mood.house < 0.1 ? 1 : (now - mood.lastFrame) / MOOD_MS;
   mood.lastFrame = now;
   mood.emptiness = isEmpty ? Math.min(1, mood.emptiness + step) : Math.max(0, mood.emptiness - step);
 
@@ -1793,10 +1815,16 @@ function setMood(three: Three, scene: Scene, opening: Opening | null, mood: Mood
   }
   three.pool.intensity = 1500 * mood.emptiness * stage;
   // With a set on stage, the ghost light is only there until the stage lights are up.
-  three.ghost.setLevel(ghost * Math.max(mood.emptiness, opening && isTheater ? 1 - stage : 0));
+  three.ghost.setLevel(opened.ghost * house * Math.max(mood.emptiness, opening && isTheater ? 1 - stage : 0));
 
   if (stage < 1 || mood.screensDimmed) {
     dimSelfLit([three.screen, three.sideScreens, three.environment], stage);
+    three.areaGuide.traverse((object) => {
+      if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
+        object.material.userData.opacity ??= object.material.opacity;
+        object.material.opacity = object.material.userData.opacity * stage;
+      }
+    });
     mood.screensDimmed = stage < 1;
   }
 }
@@ -1852,12 +1880,12 @@ interface FocusState {
   lastFrame: number;
 }
 
-// Fades the name tags toward hidden in the focused view and back otherwise, a step each frame.
+// Fades the name tags toward hidden in the focused view or a blackout, and back otherwise, a step each frame.
 // Only their look changes: whether they're shown at all, and everything else, stays as it is.
-function fadeNameTags(root: THREE.Object3D, focus: FocusState, now: number) {
+function fadeNameTags(root: THREE.Object3D, focus: FocusState, blackout: boolean, now: number) {
   const step = focus.lastFrame === 0 ? 1 : (now - focus.lastFrame) / LABEL_FADE_MS;
   focus.lastFrame = now;
-  const wanted = focus.focused ? 0 : 1;
+  const wanted = focus.focused || blackout ? 0 : 1;
   const before = focus.labels;
   focus.labels = wanted > before ? Math.min(wanted, before + step) : Math.max(wanted, before - step);
   // Tags made while faded (a prop rebuilt) start at full strength, so keep applying until shown.

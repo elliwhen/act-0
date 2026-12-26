@@ -31,7 +31,8 @@ function fromLetters(letters: string): Uint8Array {
 // What a shared set carries: the scene without anything stored as a file.
 export function shareable(scene: Scene): Scene {
   // Painted backdrops are drawn, not stored, so they go along; backdrops from files don't.
-  const { sideBackdrops, ...rest } = scene;
+  // How it was laid out on other stages stays behind: it would only make the link longer.
+  const { sideBackdrops, layouts: _layouts, ...rest } = scene;
   const paintedSides = Object.entries(sideBackdrops ?? {}).filter(([, wall]) => isPaintedBackdrop(wall?.backdropId));
   return {
     ...rest,

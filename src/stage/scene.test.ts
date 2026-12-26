@@ -14,6 +14,7 @@ import {
   rebuiltPhoto,
   resizeStage,
   saveScene,
+  type Scene,
   sceneFrom,
   stageDims,
 } from './scene';
@@ -28,6 +29,61 @@ describe('changeStageType', () => {
     expect(nearestArea(moved.x, moved.z, stageDims(scene))).toEqual({ row: 'down', side: 'left' });
     expect(Math.abs(moved.x) + couch.size.width / 2).toBeLessThanOrEqual(scene.stageWidth / 2);
     expect(Math.abs(moved.z) + couch.size.depth / 2).toBeLessThanOrEqual(scene.stageDepth / 2);
+  });
+
+  const chair = (id: string, x: number, z: number): Prop => ({
+    id, kind: 'chair', number: 1, x, z, rotation: 0.4, size: PROP_INFO.chair.size,
+  });
+  const built: Scene = {
+    ...emptyScene('endOn'),
+    stageWidth: 12.2,
+    stageDepth: 9.1,
+    title: 'Hamilton',
+    notes: 'Two galleries.',
+    lighting: { brightness: 'dim', warmth: 'warm', time: 'evening' },
+    props: [couch, chair('a', -4.2, 3.9), chair('b', -4.1, 3.8)],
+    turntable: { x: 0, z: 0.4, discRadius: 1.9, discTurn: 0, ringTurn: 0, discSpeed: 2, ringSpeed: 2 },
+    sideBackdrops: { left: { backdropId: 'painted:brick' } },
+  };
+
+  it('comes back exactly as it was, whatever stages it went through', () => {
+    const { layouts: _layouts, ...back } = ['arena', 'blackBox', 'home', 'endOn'].reduce(
+      (scene, type) => changeStageType(scene, type as Scene['stageType']),
+      built,
+    );
+    expect(back).toEqual(built);
+  });
+
+  it('keeps the name, notes, and light on every stage', () => {
+    expect(changeStageType(built, 'arena')).toMatchObject({ title: 'Hamilton', notes: 'Two galleries.', lighting: built.lighting });
+  });
+
+  it('remembers each stage’s own arrangement', () => {
+    const arena = changeStageType(built, 'arena');
+    const moved = { ...arena, props: arena.props.map((prop) => (prop.id === 'a' ? { ...prop, x: 1.25, z: -1.5 } : prop)) };
+    const back = changeStageType(moved, 'endOn');
+    expect(back.props.find((prop) => prop.id === 'a')).toMatchObject({ x: -4.2, z: 3.9 });
+    expect(changeStageType(back, 'arena').props.find((prop) => prop.id === 'a')).toMatchObject({ x: 1.25, z: -1.5 });
+  });
+
+  it('brings along what changed meanwhile: new pieces, removed ones, and new looks', () => {
+    const arena = changeStageType(built, 'arena');
+    const changed = {
+      ...arena,
+      props: [...arena.props.filter((prop) => prop.id !== 'b').map((prop) => (prop.id === 'a' ? { ...prop, color: '#aa3322' } : prop)), chair('new', 0, 0)],
+    };
+    const back = changeStageType(changed, 'endOn');
+    expect(back.props.map((prop) => prop.id)).toEqual(['c', 'a', 'new']);
+    expect(back.props[1]).toMatchObject({ x: -4.2, z: 3.9, color: '#aa3322' });
+    expect(Math.abs(back.props[2].x)).toBeLessThan(built.stageWidth / 2);
+  });
+
+  it('is saved with the set, leaving out anything damaged', () => {
+    const arena = changeStageType(built, 'arena');
+    const saved = JSON.parse(JSON.stringify(arena));
+    expect(changeStageType(sceneFrom(saved), 'endOn').props).toEqual(built.props);
+    saved.layouts.endOn.places.a.x = 'far';
+    expect(sceneFrom(saved).layouts).toEqual({});
   });
 });
 

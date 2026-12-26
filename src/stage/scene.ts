@@ -67,6 +67,16 @@ export interface PropGroup {
   name: string;
 }
 
+// What belongs to a set on one type of stage: the stage's size, where each piece stands (by id),
+// and what's built into that stage.
+export interface RememberedLayout {
+  width: number;
+  depth: number;
+  places: Record<string, Pick<Prop, 'x' | 'z' | 'rotation' | 'track'>>;
+  turntable?: Turntable;
+  sideBackdrops?: SideBackdrops;
+}
+
 export interface Scene {
   stageType: StageType;
   // The acting area in meters; starts at the stage type's usual size.
@@ -80,6 +90,8 @@ export interface Scene {
   sideBackdrops?: SideBackdrops;
   // Every backdrop, on any side, hidden for now; they stay hung, to show again.
   backdropsHidden?: boolean;
+  // How this set was last laid out on the other stage types it's been on.
+  layouts?: Partial<Record<StageType, RememberedLayout>>;
   // A stage photo turned into 3D (the photo and its depth are stored separately, as files).
   photo: PhotoSettings;
   // A turntable in the floor, like Hamilton's, if there is one.
@@ -249,23 +261,65 @@ export function findFreeSpot(
   return clampToStage(target.x, target.z, own.width, own.depth, dims);
 }
 
-// Switches stage type at that type's usual size, keeping every prop in the same stage area
-// it was in (downstage left stays downstage left). A group moves as one piece.
+// How the set is laid out on the stage it's on, to come back to.
+function layoutOf(scene: Scene): RememberedLayout {
+  return {
+    width: scene.stageWidth,
+    depth: scene.stageDepth,
+    places: Object.fromEntries(
+      scene.props.map(({ id, x, z, rotation, track }) => [id, { x, z, rotation, ...(track ? { track } : {}) }]),
+    ),
+    ...(scene.turntable ? { turntable: scene.turntable } : {}),
+    ...(scene.sideBackdrops ? { sideBackdrops: scene.sideBackdrops } : {}),
+  };
+}
+
+// Switches stage type. Each type keeps its own layout, so going back to one finds everything where
+// it was, at the size it was. A piece with no place there yet (or a stage not used before, at its
+// usual size) goes in the same area it's in now: downstage left stays downstage left. A group
+// moves as one piece. What the set is (its name, notes, light, pieces) is the same on every stage.
 export function changeStageType(scene: Scene, stageType: StageType): Scene {
+  if (stageType === scene.stageType) {
+    return scene;
+  }
+  const { [stageType]: remembered, ...others } = scene.layouts ?? {};
   const next = emptyScene(stageType);
-  const dims = stageDims(next);
-  const moved: Prop[] = [];
-  for (const prop of scene.props.filter((candidate) => !candidate.groupId)) {
+  const size = remembered
+    ? { stageWidth: remembered.width, stageDepth: remembered.depth }
+    : { stageWidth: next.stageWidth, stageDepth: next.stageDepth };
+  const dims = stageDims({ ...next, ...size });
+  const places = new Map(Object.entries(remembered?.places ?? {}));
+  const placed = new Map<string, Prop>();
+  // A group only goes back if every piece has a place; one that has gained a piece moves whole.
+  const isKnown = (prop: Prop) =>
+    prop.groupId ? groupMembers(scene, prop.groupId).every((member) => places.has(member.id)) : places.has(prop.id);
+  for (const prop of scene.props.filter(isKnown)) {
+    placed.set(prop.id, { ...prop, track: undefined, ...places.get(prop.id) });
+  }
+  for (const prop of scene.props.filter((candidate) => !candidate.groupId && !isKnown(candidate))) {
     const area = nearestArea(prop.x, prop.z, stageDims(scene));
-    moved.push({ ...prop, ...findFreeSpot(prop.size, area, dims, moved, prop.rotation) });
+    placed.set(prop.id, { ...prop, ...findFreeSpot(prop.size, area, dims, [...placed.values()], prop.rotation) });
   }
   for (const group of scene.groups) {
     const members = groupMembers(scene, group.id);
+    if (members.every((member) => placed.has(member.id))) {
+      continue;
+    }
     const center = setCenter(members);
     const target = areaPosition(nearestArea(center.x, center.z, stageDims(scene)), dims);
-    moved.push(...shiftSet(members, target.x - center.x, target.z - center.z, dims));
+    for (const member of shiftSet(members, target.x - center.x, target.z - center.z, dims)) {
+      placed.set(member.id, member);
+    }
   }
-  return { ...next, props: moved, groups: scene.groups, screen: scene.screen, photo: scene.photo };
+  return {
+    ...scene,
+    ...size,
+    stageType,
+    props: scene.props.map((prop) => placed.get(prop.id) ?? prop),
+    turntable: remembered?.turntable,
+    sideBackdrops: remembered?.sideBackdrops,
+    layouts: { ...others, [scene.stageType]: layoutOf(scene) },
+  };
 }
 
 // Resizes the acting area (kept within realistic limits). Props stay life-size; their
@@ -437,6 +491,7 @@ export function sceneFrom(saved: unknown): Scene {
     lighting,
     sideBackdrops,
     backdropsHidden,
+    layouts,
   } =
     saved as Record<
     string,
@@ -460,6 +515,7 @@ export function sceneFrom(saved: unknown): Scene {
     ...(isLighting(lighting) ? { lighting } : {}),
     ...(isSideBackdrops(sideBackdrops) ? { sideBackdrops } : {}),
     ...(backdropsHidden === true ? { backdropsHidden } : {}),
+    ...(isRecord(layouts) ? { layouts: Object.fromEntries(Object.entries(layouts).filter(([type, layout]) => isStageType(type) && isLayout(layout))) } : {}),
   });
 }
 
@@ -469,6 +525,27 @@ export function saveScene(scene: Scene, storage: Storage = localStorage): void {
   } catch {
     // Storage is full or blocked; the scene stays on screen for this visit.
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isLayout(value: unknown): value is RememberedLayout {
+  return (
+    isRecord(value) &&
+    isPositive(value.width) &&
+    isPositive(value.depth) &&
+    isRecord(value.places) &&
+    Object.values(value.places).every(
+      (place) =>
+        isRecord(place) &&
+        [place.x, place.z, place.rotation].every(Number.isFinite) &&
+        (place.track === undefined || isTrack(place.track)),
+    ) &&
+    (value.turntable === undefined || isTurntable(value.turntable)) &&
+    (value.sideBackdrops === undefined || isSideBackdrops(value.sideBackdrops))
+  );
 }
 
 function isPositive(value: unknown): value is number {

@@ -12,6 +12,7 @@ import { type CommandLogEntry, CommandBox } from './components/CommandBox';
 import { DrawingPad, type PaintedDrawing } from './components/DrawingPad';
 import { EyeIcon } from './components/EyeIcon';
 import { FacingField } from './components/FacingField';
+import { OpeningCover } from './components/OpeningCover';
 import { PaintField } from './components/PaintField';
 import { SavedSets, type ShareResult } from './components/SavedSets';
 import { StoryPanel } from './components/StoryPanel';
@@ -96,6 +97,7 @@ import { pasted } from './stage/clipboard';
 import { isPaintedBackdrop, PAINTED_BACKDROPS, paintedBackdropUrl } from './stage/paintedBackdrops';
 import { paragraphCommands, paragraphPrompt, readCommandsAnswer } from './stage/paragraph';
 import type { ScreenSide } from './stage/focusCamera';
+import { type Opening, openingFor, rememberOpening } from './stage/opening';
 import { folderCommand } from './stage/outliner';
 import { backdropHung, type StageComponent, stageComponents } from './stage/stageComponents';
 import { loadWorkspaceMode, saveWorkspaceMode, type WorkspaceMode } from './stage/workspaceMode';
@@ -279,6 +281,44 @@ export default function App() {
   // Clean view: only the world fills the screen (no panel, buttons, or name tags), for watching
   // or recording a walk-around. Esc brings everything back.
   const [cleanView, setCleanView] = useState(false);
+  // The opening as the page loads: dark, the ghost light and the title, then the stage lights
+  // rise (`lightsRising`) and the controls come in. Null when it's over or isn't played.
+  const [opening, setOpening] = useState<Opening | null>(() => {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const times = scene.photo.active ? null : openingFor(reducedMotion);
+    return times && { startedAt: null, times };
+  });
+  const [lightsRising, setLightsRising] = useState(false);
+  const houseDark = opening !== null && !lightsRising;
+  useEffect(() => {
+    if (!opening) {
+      return;
+    }
+    const { startedAt, times } = opening;
+    if (startedAt === null) {
+      // Its clock starts once the 3D view has drawn a frame, so a slow load doesn't eat into it.
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => setOpening({ times, startedAt: performance.now() }));
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    const elapsed = performance.now() - startedAt;
+    const rise = window.setTimeout(() => {
+      setLightsRising(true);
+      rememberOpening();
+    }, times.rise - elapsed);
+    const end = window.setTimeout(() => setOpening(null), times.end - elapsed);
+    return () => {
+      window.clearTimeout(rise);
+      window.clearTimeout(end);
+    };
+  }, [opening]);
+  // Skipping goes straight to the title burning out and the lights coming up.
+  const skipOpening = () => {
+    if (opening && houseDark) {
+      setOpening({ times: opening.times, startedAt: performance.now() - opening.times.titleOut });
+    }
+  };
   // What ⌘C copied (as it was then), and how many times it's been pasted since.
   const copied = useRef<{ props: Prop[]; pastes: number }>({ props: [], pastes: 0 });
   // The selected props: one prop, a whole group, or several picked with Shift-click.
@@ -1346,6 +1386,14 @@ export default function App() {
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
+      // Any key skips the opening (but not a browser shortcut, or a modifier on its own).
+      if (houseDark) {
+        if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key !== 'Shift') {
+          event.preventDefault();
+          skipOpening();
+        }
+        return;
+      }
       // In the clean view no key edits the set; Esc leaves it.
       if (cleanView) {
         if (event.key === 'Escape') {
@@ -1808,7 +1856,7 @@ export default function App() {
   // (Not while looking through someone's eyes, at a story scene, or at the stage photo.)
   const stageFocused = controlsHidden && !cleanView && viewer === undefined && shotScene === null && !showingPhoto;
   // Each mode's controls, the help sheet, and the storyboard strip animate in and out.
-  const shown = !controlsHidden && !cleanView;
+  const shown = !controlsHidden && !cleanView && !houseDark;
   const buildShown = usePresence(shown && mode === 'build', CHOREOGRAPHY_LEAVE_MS);
   const stageShown = usePresence(shown && mode === 'stage', CHOREOGRAPHY_LEAVE_MS);
   const storyShown = usePresence(shown && mode === 'storyboard', CHOREOGRAPHY_LEAVE_MS);
@@ -1822,6 +1870,7 @@ export default function App() {
       <main className={`viewport${storyboardOpen ? ' has-storyboard' : ''}`}>
         <StageView
           pictureRef={pictureRef}
+          opening={opening}
           focused={stageFocused}
           controlsZone={
             shown && viewer === undefined && shotScene === null && !showingPhoto
@@ -1845,10 +1894,10 @@ export default function App() {
           viewFrom={shotScene ? (looking && lookedAt ? lookedAt.cameraId : null) : (viewer?.id ?? null)}
           viewAsked={viewAsked}
           selection={shotScene || cleanView ? NO_SELECTION : selection}
-          showAreas={showAreas && !cleanView}
+          showAreas={showAreas && !cleanView && !houseDark}
           showAudience={showAudience}
           showWalls={showWalls}
-          showNames={showNames && !cleanView}
+          showNames={showNames && !cleanView && !houseDark}
           handleMode={handleMode}
           onSelect={shotScene ? ignoreStageEdit : select}
           onLockedDrag={(id) => {
@@ -1901,7 +1950,8 @@ export default function App() {
             </button>
           </div>
         )}
-        {!cleanView && (
+        {opening && <OpeningCover rising={lightsRising} onSkip={skipOpening} />}
+        {!cleanView && !houseDark && (
           <>
             {buildShown.mounted && (
               <Choreographed className={`build-groups on-${controlsSides.build}${leaving(buildShown)}`}>

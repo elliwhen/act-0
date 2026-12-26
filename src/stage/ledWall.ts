@@ -81,12 +81,13 @@ uniform vec3 color;
 uniform vec2 halfSize;
 uniform vec2 planeSize;
 uniform float reach;
+uniform float strength;
 varying vec2 vUv;
 void main() {
   vec2 point = (vUv - 0.5) * planeSize;
   float outside = length(max(abs(point) - halfSize, 0.0));
   float inside = step(0.0001, outside);
-  float glow = inside * exp(-outside / (reach * 0.3)) * 0.35;
+  float glow = inside * exp(-outside / (reach * 0.3)) * strength;
   gl_FragColor = vec4(color * glow, 1.0);
   #include <colorspace_fragment>
 }
@@ -171,6 +172,7 @@ export function ledWall(
       halfSize: { value: new THREE.Vector2(shown.width / 2, shown.height / 2) },
       planeSize: { value: new THREE.Vector2(haloSize.width, haloSize.height) },
       reach: { value: HALO },
+      strength: { value: 0.35 },
     },
     vertexShader: PICTURE_VERTEX,
     fragmentShader: HALO_FRAGMENT,

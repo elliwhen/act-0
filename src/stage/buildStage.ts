@@ -6,6 +6,7 @@ import { areaAbbreviation, areaPosition, type StageArea } from './directions';
 import { LABEL_FONT } from './labelFont';
 import { lightLabel } from './lightLabel';
 import { textures, tiled } from './textures';
+import { drapes } from './drapes';
 import { buildRoom } from './room';
 import { arenaBank, blackBoxRisers, endOnHouse } from './seating';
 import type { StageDims } from './scene';
@@ -120,12 +121,18 @@ export function buildStage(stageType: StageType, dims: StageDims): { stage: THRE
     const houseFloor = block(houseSize, 0.02, houseSize, surface(HOUSE_FLOOR), 0, -0.01, 4);
     const deck = block(width + 2, floorHeight, depth + 1.5, deckFaces(width + 2, depth + 1.5), 0, floorHeight / 2, -0.75);
     const wall = backWall('endOn', dims)!;
-    const backWallMesh = block(wall.width, WALL_HEIGHT, WALL_THICKNESS, surface('#d9dde2'), 0, WALL_HEIGHT / 2, wall.z);
-    const leftWing = block(0.15, 4.5, 1.4, surface('#2c2a29'), width / 2 + 0.8, floorHeight + 2.25, -depth / 4);
-    const rightWing = block(0.15, 4.5, 1.4, surface('#2c2a29'), -width / 2 - 0.8, floorHeight + 2.25, -depth / 4);
+    // Black drapes across the back, and a narrow one (a "leg") hiding each wing.
+    const backDrape = drapes(wall.width, WALL_HEIGHT);
+    backDrape.position.set(0, WALL_HEIGHT / 2, wall.z);
+    const legs = [1, -1].map((side) => {
+      const leg = drapes(1.4, 4.5);
+      leg.position.set(side * (width / 2 + 0.8), floorHeight + 2.25, -depth / 4);
+      leg.rotation.y = (-side * Math.PI) / 2;
+      return leg;
+    });
     const seats = endOnHouse(width, depth);
     seats.userData.side = 'front';
-    stage.add(houseFloor, deck, backWallMesh, leftWing, rightWing);
+    stage.add(houseFloor, deck, backDrape, ...legs);
     audience.add(seats);
   } else if (stageType === 'room' || stageType === 'home') {
     // An everyday room has no audience seating: the audience's seat is the open front.

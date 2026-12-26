@@ -2488,3 +2488,47 @@ select option {
     transform: translateX(calc(var(--slide, -10px) * 0.6));
   }
 }
+
+/* Over the stage while it opens. It takes every click, so one anywhere skips; as the lights rise
+   it lets them through. */
+.opening {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  cursor: pointer;
+}
+
+.opening-skip {
+  position: absolute;
+  right: 28px;
+  bottom: 20px;
+  padding: 10px 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  transition: opacity 300ms;
+}
+
+.opening-skip:hover {
+  color: var(--text);
+}
+
+.opening.is-rising {
+  pointer-events: none;
+}
+
+.opening.is-rising .opening-skip {
+  opacity: 0;
+}
+
+/* Read aloud, never seen. */
+.for-screen-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

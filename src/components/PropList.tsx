@@ -54,7 +54,13 @@ function sizeText(prop: Prop): string {
 export function PropList({ scene, dims, selection, onSelect, onRun, viewFrom }: PropListProps) {
   const [closed, setClosed] = useState(loadClosed);
   if (scene.props.length === 0) {
-    return <p className="empty-note">The stage is empty. Add something from Add to stage below, or with a command.</p>;
+    const isRoom = scene.stageType === 'room' || scene.stageType === 'home';
+    return (
+      <p className="empty-note">
+        {isRoom ? 'The room is empty.' : 'Only the ghost light is on.'} Type below to begin, like &ldquo;add a table center
+        stage&rdquo;.
+      </p>
+    );
   }
   const toggleFolder = (key: string) => {
     const next = new Set(closed);

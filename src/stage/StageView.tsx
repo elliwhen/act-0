@@ -4,7 +4,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildAreaGuide, buildStage } from './buildStage';
+import { BULB_HEIGHT, type GhostLight, ghostLight } from './ghostLight';
+import { type LightTitle, lightTitle } from './lightTitle';
 import { ledWall } from './ledWall';
+import { type Opening, openingLevels } from './opening';
+import { backdropHung } from './stageComponents';
 import {
   type CameraPose,
   clearPose,
@@ -152,6 +156,15 @@ function audienceView(dims: StageDims): { position: THREE.Vector3; target: THREE
   };
 }
 
+// Where the opening is watched from: a seat in the middle of the house, looking level at the
+// stage, creeping a little closer.
+function houseSeat(dims: StageDims): { start: CameraPose; end: CameraPose } {
+  const target = new THREE.Vector3(0, dims.floorHeight + 1.5, 0);
+  const distance = Math.max(dims.width, dims.depth) * 0.85 + 4;
+  const seat = (back: number) => ({ position: new THREE.Vector3(0, dims.floorHeight + 1.9, dims.depth / 2 + back), target });
+  return { start: seat(distance * 1.05), end: seat(distance * 0.85) };
+}
+
 // Moves the camera back to the audience view.
 function resetCamera(camera: THREE.PerspectiveCamera, controls: OrbitControls, dims: StageDims) {
   const view = audienceView(dims);
@@ -224,6 +237,8 @@ interface Flight {
 
 interface StageViewProps {
   scene: Scene;
+  // The opening while it plays: the lights follow it, and the camera waits low in the house.
+  opening: Opening | null;
   // Every editing control is put away: the camera glides in until the set fills the window, and
   // name tags fade.
   focused: boolean;
@@ -293,6 +308,9 @@ interface Three {
   controls: OrbitControls;
   handles: TransformControls;
   keyLight: THREE.DirectionalLight;
+  ghost: GhostLight;
+  pool: THREE.SpotLight;
+  title: LightTitle;
   fillLight: THREE.HemisphereLight;
   world: THREE.Scene;
   environment: THREE.Group;
@@ -343,6 +361,7 @@ export function StageView({
   onShots,
   onMoveSet,
   pictureRef,
+  opening,
   focused,
   controlsZone,
   freeSideRef,
@@ -362,6 +381,8 @@ export function StageView({
   // Whose eyes the camera sees through, and how their head is turned (dragging turns it).
   const viewFromRef = useRef(viewFrom);
   const showNamesRef = useRef(showNames);
+  const openingRef = useRef(opening);
+  const moodRef = useRef<Mood>({ emptiness: 0, lastFrame: 0, screensDimmed: false, title: 0 });
   // The focused view: whether it's on, the glide under way, and how visible the name tags are (1
   // shown, 0 faded out).
   const focusRef = useRef<FocusState>({ focused: false, glide: null, labels: 1, lastFrame: 0 });
@@ -375,6 +396,9 @@ export function StageView({
     spinStartedAtRef.current = spinStartedAt;
     walkStartedAtRef.current = walkStartedAt;
   }, [spinStartedAt, walkStartedAt]);
+  useEffect(() => {
+    openingRef.current = opening;
+  }, [opening]);
   useEffect(() => {
     sceneRef.current = scene;
     onSelectRef.current = onSelect;
@@ -419,6 +443,12 @@ export function StageView({
     keyLight.shadow.normalBias = 0.02;
     keyLight.shadow.radius = 4;
     world.add(keyLight);
+
+    // For an empty stage: the ghost light, and one soft pool of light from above.
+    const ghost = ghostLight();
+    const pool = new THREE.SpotLight('#ffe9cc', 0, 0, 0.5, 1, 2);
+    const title = lightTitle();
+    world.add(ghost.group, pool, pool.target, title.mesh);
 
     const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 200);
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -501,6 +531,9 @@ export function StageView({
       controls,
       handles,
       keyLight,
+      ghost,
+      pool,
+      title,
       fillLight,
       world,
       environment,
@@ -939,6 +972,7 @@ export function StageView({
         spin(spinning, (Date.now() - startedAt) / 1000);
       }
       const now = performance.now();
+      setMood(threeRef.current!, sceneRef.current, openingRef.current, moodRef.current, now);
       const focus = focusRef.current;
       const glide = focus.glide;
       if (glide && !seeThroughEyes()) {
@@ -954,6 +988,7 @@ export function StageView({
         controls.update();
       }
       fadeNameTags(props, focus, now);
+      showTitle(threeRef.current!, openingRef.current, moodRef.current, now);
       renderer.render(world, camera);
     });
 
@@ -1060,6 +1095,9 @@ export function StageView({
     replaceChildren(three.environment, stage);
     replaceChildren(three.audience, audience);
     replaceChildren(three.areaGuide, buildAreaGuide(dims, AREA_GUIDE_COLOR));
+    three.ghost.group.position.set(0, dims.floorHeight, dims.depth * 0.3);
+    three.pool.position.set(0, 9, dims.depth * 0.25);
+    three.pool.target.position.set(0, dims.floorHeight, -dims.depth * 0.05);
     // Shadows cover the whole stage and a margin around it, however big the stage is.
     const shadowReach = Math.max(dims.width, dims.depth) / 2 + 6;
     Object.assign(three.keyLight.shadow.camera, {
@@ -1104,6 +1142,20 @@ export function StageView({
   // Into the focused view, or, with controls showing, just clear of them: a glide from wherever
   // the camera is now, so a quick second click turns it around smoothly instead of jumping. The
   // angle you look from never changes.
+  // During the opening the camera waits in a seat in the middle of the house, drifting in.
+  const opens = opening !== null;
+  const wasOpening = useRef(opens);
+  useEffect(() => {
+    if (!opens) {
+      return;
+    }
+    const three = threeRef.current!;
+    const { start, end } = houseSeat(stageDims({ stageType, stageWidth, stageDepth }));
+    three.camera.position.copy(start.position);
+    three.controls.target.copy(start.target);
+    focusRef.current.glide = { start, end, startedAt: performance.now(), duration: OPENING_DRIFT_MS };
+  }, [opens, stageType, stageWidth, stageDepth]);
+
   const zoneSide = controlsZone?.side;
   const zoneShare = controlsZone?.share;
   // Glide only when the focus or the controls' place changes; the view the page opens with is
@@ -1126,15 +1178,24 @@ export function StageView({
     three.controls.update();
     three.controls.enableDamping = true;
     const current: CameraPose = { position: three.camera.position.clone(), target: three.controls.target.clone() };
-    const points = setPoints(three, stageDims({ stageType, stageWidth, stageDepth }));
+    const dims = stageDims({ stageType, stageWidth, stageDepth });
+    const points = setPoints(three, dims);
+    // Out of the opening, it rises to the usual view of the stage rather than staying in the house.
+    const arriving = wasOpening.current;
+    wasOpening.current = false;
+    const from = arriving ? audienceView(dims) : current;
+    // On a narrow screen the controls leave no room beside them, so the stage stays behind them.
     const end = focused
-      ? focusPose(three.camera, current, points)
-      : clearPose(three.camera, current, points, { side: zoneSide!, share: zoneShare! });
+      ? focusPose(three.camera, from, points)
+      : zoneShare! > MOST_CONTROLS_SHARE
+        ? from
+        : clearPose(three.camera, from, points, { side: zoneSide!, share: zoneShare! });
     if (end.position.distanceTo(current.position) < 1e-3 && end.target.distanceTo(current.target) < 1e-3) {
       focus.glide = null;
       return;
     }
-    const duration = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : GLIDE_MS;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const duration = reduced ? 0 : arriving ? ARRIVAL_MS : GLIDE_MS;
     focus.glide = { start: current, end, startedAt: performance.now(), duration };
   }, [framing, focused, zoneSide, zoneShare, stageType, stageWidth, stageDepth]);
 
@@ -1193,7 +1254,9 @@ export function StageView({
       panel.rotation.y = surface.rotationY;
       return { panel, surface, wall };
     });
-    replaceChildren(three.sideScreens, new THREE.Group().add(...panels.map(({ panel }) => panel)));
+    const hanging = new THREE.Group();
+    panels.forEach(({ panel }) => hanging.add(panel));
+    replaceChildren(three.sideScreens, hanging);
     sideVideos.current = [];
     const cleanups = panels.map(({ panel, surface, wall }) =>
       hangMedia(panel, surface, wall.url ? { url: wall.url, kind: wall.kind, painted: wall.painted } : null, wall.fit, (video) => {
@@ -1678,6 +1741,103 @@ function setPoints(three: Three, dims: StageDims): THREE.Vector3[] {
     new THREE.Vector3(dims.width / 2, dims.floorHeight, dims.depth / 2),
   );
   return framingPoints([three.props, three.screen, three.sideScreens, three.turntable], floor);
+}
+
+// The opening's slow drift toward the stage, and the rise from there to the usual view
+// (milliseconds).
+const OPENING_DRIFT_MS = 6000;
+const ARRIVAL_MS = 1900;
+// Controls taking more of the window's width than this leave no useful room for the stage.
+const MOST_CONTROLS_SHARE = 0.45;
+
+// How long an empty stage takes to settle into the ghost light, or to light up again once
+// something is on it (milliseconds); and how much of the usual light an empty stage keeps.
+const MOOD_MS = 900;
+const EMPTY_STAGE_LIGHT = 0.4;
+
+interface Mood {
+  // How far into the empty stage's look it is, from 0 to 1.
+  emptiness: number;
+  lastFrame: number;
+  // The backdrops and windows are dimmed, so they need bringing back to full.
+  screensDimmed: boolean;
+  // How bright the opening's title was in the last frame.
+  title: number;
+}
+
+// The light beyond the set's own look, set after it each frame: the opening's blackout and rise,
+// and an empty theater's ghost light and pool of light. An everyday room has neither.
+function setMood(three: Three, scene: Scene, opening: Opening | null, mood: Mood, now: number) {
+  const { ghost, stage } = opening ? openingLevels(opening, now) : { ghost: 1, stage: 1 };
+  const isTheater = scene.stageType !== 'room' && scene.stageType !== 'home';
+  const isEmpty = isTheater && scene.props.length === 0 && (scene.backdropsHidden || !backdropHung(scene)) && !three.photo.children.length;
+  // On the very first frame it's already whichever it is.
+  const step = mood.lastFrame === 0 ? 1 : (now - mood.lastFrame) / MOOD_MS;
+  mood.lastFrame = now;
+  mood.emptiness = isEmpty ? Math.min(1, mood.emptiness + step) : Math.max(0, mood.emptiness - step);
+
+  const level = stage * THREE.MathUtils.lerp(1, EMPTY_STAGE_LIGHT, mood.emptiness);
+  three.keyLight.intensity *= level;
+  three.fillLight.intensity *= level;
+  three.world.environmentIntensity *= level;
+  if (stage < 1) {
+    // Truly black, so the drapes don't stand out against the dark around them.
+    if (three.world.background instanceof THREE.Color) {
+      three.world.background.multiplyScalar(stage);
+    }
+    three.environment.traverse((object) => {
+      if (object instanceof THREE.RectAreaLight) {
+        object.intensity *= stage;
+      }
+    });
+  }
+  three.pool.intensity = 1500 * mood.emptiness * stage;
+  // With a set on stage, the ghost light is only there until the stage lights are up.
+  three.ghost.setLevel(ghost * Math.max(mood.emptiness, opening && isTheater ? 1 - stage : 0));
+
+  if (stage < 1 || mood.screensDimmed) {
+    dimSelfLit([three.screen, three.sideScreens, three.environment], stage);
+    mood.screensDimmed = stage < 1;
+  }
+}
+
+// The opening's title, lit from the ghost light's bulb. It never goes out faster than a quick fade,
+// so skipping while it shows doesn't snap it off.
+const TITLE_STEP = 0.05;
+function showTitle(three: Three, opening: Opening | null, mood: Mood, now: number) {
+  const wanted = opening ? openingLevels(opening, now).title : 0;
+  mood.title = Math.max(wanted, mood.title - TITLE_STEP);
+  const bulb = three.ghost.group.position.clone();
+  bulb.y += BULB_HEIGHT;
+  three.camera.updateMatrixWorld();
+  three.title.update(mood.title, bulb, three.camera, now / 1000);
+}
+
+// Backdrops, and the view through a room's windows, shine by themselves whatever the stage lights
+// do, so a blackout dims each one's own brightness, from what it is at full.
+function dimSelfLit(roots: THREE.Object3D[], level: number) {
+  for (const root of roots) {
+    root.traverse((object) => {
+      if (object instanceof THREE.RectAreaLight && object.name === 'led glow') {
+        object.userData.full ??= object.intensity;
+        object.intensity = object.userData.full * level;
+      }
+      if (!(object instanceof THREE.Mesh)) {
+        return;
+      }
+      const { material } = object;
+      if (material instanceof THREE.ShaderMaterial) {
+        const shine = material.uniforms.brightness ?? material.uniforms.strength;
+        if (shine) {
+          material.userData.full ??= shine.value;
+          shine.value = material.userData.full * level;
+        }
+      } else if (material instanceof THREE.MeshBasicMaterial) {
+        material.userData.full ??= material.color.clone();
+        material.color.copy(material.userData.full).multiplyScalar(level);
+      }
+    });
+  }
 }
 
 // How long the camera takes to glide into or out of the focused view (milliseconds).
